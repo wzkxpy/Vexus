@@ -2,137 +2,172 @@
   <main class="settings-page">
     <!-- 无边框窗口的顶部拖拽区域 -->
     <div class="drag-region" />
-    <header class="page-header">
-      <div>
-        <h1>设置</h1>
-      </div>
-    </header>
 
-    <div v-if="loading" class="loading-card"><span class="spinner" />正在载入设置…</div>
-    <div v-else class="settings-layout">
-      <!-- 分组独立显示，仅通过导航按钮切换。 -->
-      <nav class="settings-nav" aria-label="设置分组">
-        <button v-for="section in sections" :key="section.id" :class="{ active: activeSection === section.id }" :aria-current="activeSection === section.id ? 'page' : undefined"
-          @click="activeSection = section.id">
-          <component :is="section.icon" :size="17" :stroke-width="1.7" />{{ section.label }}
-          <ChevronRight :size="14" class="nav-chevron" />
-        </button>
-      </nav>
+    <div class="settings-body">
+      <div v-if="loading" class="loading-card"><span class="spinner" />正在载入设置…</div>
+      <template v-else>
+        <!-- 分组独立显示，仅通过标签切换。 -->
+        <nav class="settings-tabs" aria-label="设置分组">
+          <button v-for="section in sections" :key="section.id" type="button"
+            :class="{ active: activeSection === section.id }"
+            :aria-current="activeSection === section.id ? 'page' : undefined"
+            @click="activeSection = section.id">
+            {{ section.label }}
+          </button>
+        </nav>
 
-      <!-- 切换时重建滚动容器，使新分组从顶部开始；表单值保留在 form 中。 -->
-      <div :key="activeSection" class="settings-content">
-        <!-- 常规设置 -->
-        <section v-if="activeSection === 'general'" id="general" class="setting-section">
-          <div class="section-heading"><SlidersHorizontal :size="18" :stroke-width="1.7" /><h2>常规</h2></div>
-          <div class="setting-card">
-            <SettingRow title="开机自启">
-              <label class="switch"><input aria-label="开机自启" v-model="form.autoLaunch" type="checkbox"
-                  @change="save('autoLaunch')"><span /></label>
-            </SettingRow>
-            <SettingRow title="界面主题">
-              <div class="segmented">
-                <button v-for="item in themeOptions" :key="item.value" :class="{ active: form.theme === item.value }" :aria-pressed="form.theme === item.value"
-                  @click="setValue('theme', item.value)"><component :is="item.icon" :size="14" />{{ item.label }}</button>
-              </div>
-            </SettingRow>
-            <SettingRow title="日志">
-              <button class="file-btn" type="button" :disabled="openingLogs" @click="openLogsFolder">
-                {{ openingLogs ? '打开中…' : '打开目录' }}
-              </button>
-            </SettingRow>
-          </div>
-          <p v-if="logsError" class="alias-error" role="alert">{{ logsError }}</p>
-        </section>
-
-        <!-- 游戏标题显示偏好 -->
-        <section v-if="activeSection === 'display'" id="display" class="setting-section">
-          <div class="section-heading"><PanelsTopLeft :size="18" :stroke-width="1.7" /><h2>游戏显示</h2></div>
-          <div class="setting-card">
-            <SettingRow title="优先显示标题">
-              <div class="segmented"><button :class="{ active: form.gameTitle === 'Local' }" :aria-pressed="form.gameTitle === 'Local'"
-                  @click="setValue('gameTitle', 'Local')">译名</button><button
-                  :class="{ active: form.gameTitle === 'Orig' }" :aria-pressed="form.gameTitle === 'Orig'" @click="setValue('gameTitle', 'Orig')">原名</button>
-              </div>
-            </SettingRow>
-            <SettingRow title="区分主副标题">
-              <label class="switch"><input aria-label="区分主副标题" v-model="form.subTitle" type="checkbox"
-                  @change="save('subTitle')"><span /></label>
-            </SettingRow>
-          </div>
-        </section>
-
-        <!-- Bangumi 凭据及请求代理 -->
-        <section v-if="activeSection === 'network'" id="network" class="setting-section">
-          <div class="section-heading"><Globe2 :size="18" :stroke-width="1.7" /><h2>数据与网络</h2></div>
-          <div class="setting-card">
-            <SettingRow title="Bangumi Access Token" stacked>
-              <div class="token-field"><input aria-label="Bangumi Access Token" autocomplete="off" spellcheck="false" v-model="form.bangumiToken" :type="showToken ? 'text' : 'password'"
-                  @blur="save('bangumiToken')" @keydown.enter="blurInput"><button
-                  :aria-label="showToken ? '隐藏 Token' : '显示 Token'" :aria-pressed="showToken" @click="showToken = !showToken"><EyeOff v-if="showToken" :size="16" /><Eye v-else :size="16" /></button></div>
-            </SettingRow>
-            <SettingRow title="声优马甲映射">
-              <button class="file-btn" type="button" :disabled="openingFile" @click="openVoiceActorAliasesFile">
-                {{ openingFile ? '打开中…' : '打开文件' }}
-              </button>
-            </SettingRow>
-            <SettingRow title="数据备份">
-              <button class="file-btn" type="button" :disabled="exporting" @click="exportBackup">
-                {{ exporting ? exportLabel : '导出' }}
-              </button>
-            </SettingRow>
-            <SettingRow title="使用代理">
-              <label class="switch"><input aria-label="使用代理" v-model="form.proxy.enabled" type="checkbox"
-                  @change="saveProxy"><span /></label>
-            </SettingRow>
-            <div class="proxy-grid" :class="{ disabled: !form.proxy.enabled }">
-              <label><span>协议</span><select v-model="form.proxy.protocol" :disabled="!form.proxy.enabled"
-                  @change="saveProxy">
-                  <option value="http">HTTP</option>
-                  <option value="https">HTTPS</option>
-                  <option value="socks5">SOCKS5</option>
-                </select></label>
-              <label><span>主机地址</span><input v-model.trim="form.proxy.host" :disabled="!form.proxy.enabled"
-                  @blur="saveProxy"></label>
-              <label><span>端口</span><input v-model.number="form.proxy.port" :disabled="!form.proxy.enabled"
-                  type="number" min="1" max="65535" @blur="saveProxy"></label>
+        <!-- 切换时重建滚动容器，使新分组从顶部开始；表单值保留在 form 中。 -->
+        <div :key="activeSection" class="settings-content">
+          <!-- 常规设置 -->
+          <section v-if="activeSection === 'general'" class="setting-section">
+            <div class="setting-card">
+              <SettingRow title="开机自启">
+                <label class="switch"><input aria-label="开机自启" v-model="form.autoLaunch" type="checkbox"
+                    @change="save('autoLaunch')"><span /></label>
+              </SettingRow>
+              <SettingRow title="界面主题">
+                <div class="segmented">
+                  <button v-for="item in themeOptions" :key="item.value" type="button"
+                    :class="{ active: form.theme === item.value }" :aria-pressed="form.theme === item.value"
+                    @click="setValue('theme', item.value)">
+                    <component :is="item.icon" :size="14" />{{ item.label }}
+                  </button>
+                </div>
+              </SettingRow>
+              <SettingRow title="日志">
+                <button class="file-btn" type="button" :disabled="openingLogs" @click="openLogsFolder">
+                  <FolderOpen :size="15" />{{ openingLogs ? '打开中…' : '打开目录' }}
+                </button>
+              </SettingRow>
             </div>
-          </div>
-          <p v-if="aliasError" class="alias-error" role="alert">{{ aliasError }}</p>
-          <p v-if="backupMessage" class="backup-status" role="status">{{ backupMessage }}</p>
-          <p v-if="backupError" class="alias-error" role="alert">{{ backupError }}</p>
-        </section>
+            <p v-if="logsError" class="status-error" role="alert">{{ logsError }}</p>
+          </section>
 
-        <!-- 第三方辅助工具配置 -->
-        <section v-if="activeSection === 'tools'" id="tools" class="setting-section">
-          <div class="section-heading"><Wrench :size="18" :stroke-width="1.7" /><h2>外部工具</h2></div>
-          <div class="setting-card">
-            <SettingRow title="Magpie 程序路径" stacked>
-              <div class="path-picker">
-                <input aria-label="Magpie 程序路径" v-model.trim="form.magpiePath" class="full-input"
-                  @blur="save('magpiePath')" @keydown.enter="blurInput">
-                <button type="button" class="path-picker-btn" aria-label="选择 Magpie 程序"
-                  title="选择 Magpie 程序" @click="pickMagpieExecutable"><FolderOpen :size="16" /></button>
+          <!-- 游戏标题显示偏好 -->
+          <section v-if="activeSection === 'display'" class="setting-section">
+            <div class="setting-card">
+              <SettingRow title="优先显示标题">
+                <div class="segmented">
+                  <button type="button" :class="{ active: form.gameTitle === 'Local' }"
+                    :aria-pressed="form.gameTitle === 'Local'" @click="setValue('gameTitle', 'Local')">译名</button>
+                  <button type="button" :class="{ active: form.gameTitle === 'Orig' }"
+                    :aria-pressed="form.gameTitle === 'Orig'" @click="setValue('gameTitle', 'Orig')">原名</button>
+                </div>
+              </SettingRow>
+              <SettingRow title="区分主副标题">
+                <label class="switch"><input v-model="form.subTitle" type="checkbox" aria-label="区分主副标题"
+                    @change="save('subTitle')"><span /></label>
+              </SettingRow>
+              <SettingRow title="声优马甲映射">
+                <button class="file-btn" type="button" :disabled="openingFile" @click="openVoiceActorAliasesFile">
+                  <FileText :size="15" />{{ openingFile ? '打开中…' : '配置' }}
+                </button>
+              </SettingRow>
+              <SettingRow title="数据备份">
+                <button class="file-btn" type="button" :disabled="exporting" @click="exportBackup">
+                  <Download :size="15" />{{ exporting ? exportLabel : '导出' }}
+                </button>
+              </SettingRow>
+            </div>
+            <p v-if="aliasError" class="status-error" role="alert">{{ aliasError }}</p>
+            <p v-if="backupMessage" class="status-success" role="status">{{ backupMessage }}</p>
+            <p v-if="backupError" class="status-error" role="alert">{{ backupError }}</p>
+          </section>
+
+          <!-- Bangumi 凭据及请求代理 -->
+          <section v-if="activeSection === 'network'" class="setting-section">
+            <div class="setting-card">
+              <SettingRow title="Bangumi Access Token">
+                <div class="token-field">
+                  <input aria-label="Bangumi Access Token" autocomplete="off" spellcheck="false"
+                    v-model="form.bangumiToken" :type="showToken ? 'text' : 'password'" @blur="save('bangumiToken')"
+                    @keydown.enter="blurInput">
+                  <button type="button" :aria-label="showToken ? '隐藏 Token' : '显示 Token'" :aria-pressed="showToken"
+                    @click="showToken = !showToken">
+                    <EyeOff v-if="showToken" :size="16" />
+                    <Eye v-else :size="16" />
+                  </button>
+                </div>
+              </SettingRow>
+              <SettingRow title="使用代理">
+                <label class="switch"><input v-model="form.proxy.enabled" type="checkbox" aria-label="使用代理"
+                    @change="saveProxy"><span /></label>
+              </SettingRow>
+              <div class="proxy-grid" :class="{ disabled: !form.proxy.enabled }">
+                <label><span>协议</span><select v-model="form.proxy.protocol" :disabled="!form.proxy.enabled"
+                    @change="saveProxy">
+                    <option value="http">HTTP</option>
+                    <option value="https">HTTPS</option>
+                    <option value="socks5">SOCKS5</option>
+                  </select></label>
+                <label><span>主机地址</span><input v-model.trim="form.proxy.host" :disabled="!form.proxy.enabled"
+                    @blur="saveProxy"></label>
+                <label><span>端口</span><input v-model.number="form.proxy.port" :disabled="!form.proxy.enabled"
+                    type="number" min="1" max="65535" @blur="saveProxy"></label>
               </div>
-              <input ref="magpieInputRef" type="file" accept=".exe" hidden @change="onSelectMagpieExecutable">
-            </SettingRow>
-            <SettingRow title="Magpie 快捷键">
-              <button type="button" class="hotkey-btn" :class="{ recording: recordingHotkey, empty: !form.magpieHotkey && !recordingHotkey }"
-                aria-label="设置 Magpie 快捷键" @click="toggleHotkeyRecording" @keydown="captureHotkey"
-                @blur="recordingHotkey = false">
-                {{ recordingHotkey ? '请按下快捷键…' : (form.magpieHotkey || '点击设置') }}
-              </button>
-            </SettingRow>
-          </div>
-        </section>
-      </div>
+            </div>
+          </section>
+
+          <!-- 第三方辅助工具配置 -->
+          <section v-if="activeSection === 'tools'" class="setting-section">
+            <h2 class="section-title">Magpie</h2>
+            <div class="setting-card">
+              <SettingRow title="程序路径">
+                <div class="path-picker">
+                  <input aria-label="Magpie 程序路径" v-model.trim="form.magpiePath" @blur="save('magpiePath')"
+                    @keydown.enter="blurInput">
+                  <button type="button" class="path-picker-btn" aria-label="选择 Magpie 程序"
+                    @click="pickMagpieExecutable">
+                    <FolderOpen :size="16" />
+                  </button>
+                </div>
+                <input ref="magpieInputRef" type="file" accept=".exe" hidden @change="onSelectMagpieExecutable">
+              </SettingRow>
+              <SettingRow title="快捷键">
+                <button type="button" class="hotkey-btn"
+                  :class="{ recording: recordingHotkey, empty: !form.magpieHotkey && !recordingHotkey }"
+                  aria-label="设置 Magpie 快捷键" @click="toggleHotkeyRecording" @keydown="captureHotkey"
+                  @blur="recordingHotkey = false">
+                  {{ recordingHotkey ? '请按下快捷键…' : (form.magpieHotkey || '点击设置') }}
+                </button>
+              </SettingRow>
+            </div>
+          </section>
+
+          <!-- 版本与反馈 -->
+          <section v-if="activeSection === 'about'" class="setting-section">
+            <div class="setting-card">
+              <div class="about-hero">
+                <span class="about-mark"><Gamepad2 :size="22" :stroke-width="1.9" /></span>
+                <div class="about-meta">
+                  <strong>Vexus</strong>
+                  <span>版本 {{ appInfo?.version ?? '—' }}</span>
+                </div>
+              </div>
+              <SettingRow title="GitHub">
+                <button class="repo-link" type="button" @click="openRepository">
+                  {{ appInfo?.repositoryUrl ?? '—' }}<ExternalLink :size="13" />
+                </button>
+              </SettingRow>
+              <SettingRow title="反馈">
+                <button class="repo-link" type="button" @click="openIssues">
+                  Issues<ExternalLink :size="13" />
+                </button>
+              </SettingRow>
+            </div>
+            <p v-if="repositoryError" class="status-error" role="alert">{{ repositoryError }}</p>
+            <p v-if="feedbackError" class="status-error" role="alert">{{ feedbackError }}</p>
+          </section>
+        </div>
+      </template>
     </div>
   </main>
 </template>
 
 <script setup lang="ts">
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, toRaw } from 'vue'
-import { ChevronRight, Eye, EyeOff, FolderOpen, Globe2, Monitor, Moon, PanelsTopLeft, SlidersHorizontal, Sun, Wrench } from '@lucide/vue'
-import type { Settings } from '@/shared/types'
+import { Download, ExternalLink, Eye, EyeOff, FileText, FolderOpen, Gamepad2, Monitor, Moon, Sun } from '@lucide/vue'
+import type { AppInfo, Settings } from '@/shared/types'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 
 // 页面内复用的“标题 + 控件”设置行。
@@ -140,12 +175,12 @@ const SettingRow = defineComponent({
   props: { title: String, stacked: Boolean },
   setup: (props, { slots }) => () => h('div', { class: ['setting-row', { stacked: props.stacked }] }, [h('span', { class: 'setting-title' }, props.title), h('div', { class: 'setting-control' }, slots.default?.())])
 })
-// 导航与分组使用同一组图标，便于辨识。
 const sections = [
-  { id: 'general', label: '常规', icon: SlidersHorizontal },
-  { id: 'display', label: '游戏显示', icon: PanelsTopLeft },
-  { id: 'network', label: '数据与网络', icon: Globe2 },
-  { id: 'tools', label: '外部工具', icon: Wrench }
+  { id: 'general', label: '常规' },
+  { id: 'display', label: '游戏' },
+  { id: 'network', label: '数据与网络' },
+  { id: 'tools', label: '外部工具' },
+  { id: 'about', label: '关于' }
 ]
 const themeOptions = [
   { label: '浅色', value: 'light', icon: Sun },
@@ -162,6 +197,8 @@ const aliasError = ref(''), openingFile = ref(false)
 const openingLogs = ref(false), logsError = ref('')
 const exporting = ref(false), backupPercent = ref<number | null>(null)
 const backupMessage = ref(''), backupError = ref('')
+const appInfo = ref<AppInfo | null>(null)
+const repositoryError = ref(''), feedbackError = ref('')
 let disposeBackupProgress: (() => void) | undefined
 const exportLabel = computed(() =>
   backupPercent.value === null ? '导出中…' : `导出中 ${backupPercent.value}%`
@@ -223,8 +260,29 @@ async function openLogsFolder() {
     openingLogs.value = false
   }
 }
+async function openRepository() {
+  repositoryError.value = ''
+  try {
+    await window.settingsAPI.openRepository()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    repositoryError.value = message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') || '打开 GitHub 仓库失败'
+  }
+}
+async function openIssues() {
+  feedbackError.value = ''
+  try {
+    await window.settingsAPI.openIssues()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    feedbackError.value = message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') || '打开 GitHub Issue 页面失败'
+  }
+}
 // 页面打开时一次性读取设置；常规保存不显示额外提示。
 onMounted(async () => {
+  window.settingsAPI.getAppInfo()
+    .then(info => { appInfo.value = info })
+    .catch(error => { console.error('读取版本信息失败', error) })
   try {
     Object.assign(form, structuredClone(toRaw(await settingsStore.load())))
   } catch {
@@ -314,111 +372,181 @@ function captureHotkey(event: KeyboardEvent) {
 <style scoped>
 .settings-page {
   --accent: #3156b4;
+  --accent-soft: #edf2fc;
+  --page-inset: clamp(20px, 4vw, 32px);
+  --card-border: #e7eaf1;
+  --divider: #eef0f5;
+  --text-primary: #26324b;
+  --text-label: #2b3648;
+  --text-muted: #8a94a7;
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 64px clamp(24px, 5vw, 80px) 0;
+  padding-top: 52px;
   overflow: hidden;
-  background: #f7f8fb;
-  color: #202c40;
+  background: #f5f6fa;
+  color: var(--text-primary);
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
-.drag-region { position: absolute; inset: 0 138px auto 0; height: 52px; -webkit-app-region: drag; }
+/* 无边框窗口的顶部拖拽区域。 */
+.drag-region {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  height: 52px;
+  -webkit-app-region: drag;
+}
 button, input, select { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #a7bcf1; outline-offset: 3px; }
-.page-header {
+select { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #94abe4; outline-offset: 2px; }
+.settings-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-width: 824px;
+  margin: 0 auto;
+  padding: 0 var(--page-inset);
+}
+.settings-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 30px;
+  padding-top: 10px;
+  border-bottom: 1px solid #e1e6ef;
+}
+.settings-tabs button {
+  position: relative;
+  padding: 10px 0 13px;
+  border: 0;
+  background: transparent;
+  color: #8b95a7;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: color .15s;
+}
+.settings-tabs button:hover { color: var(--accent); }
+.settings-tabs button.active { color: var(--accent); font-weight: 600; }
+.settings-tabs button.active::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+/* 滚动仅作用于当前分组；切换标签时内容容器重建，滚动位置归零。 */
+.settings-content {
+  flex: 1;
+  min-height: 0;
+  margin-top: 20px;
+  padding-bottom: 120px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd2df transparent;
+}
+.settings-content::-webkit-scrollbar { width: 6px; }
+.settings-content::-webkit-scrollbar-thumb { background: #cbd2df; border-radius: 999px; }
+.section-title { margin: 0 0 10px 2px; color: var(--text-label); font-size: 14px; font-weight: 600; line-height: 1.4; }
+.setting-card {
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 12px 30px #273e630f;
+}
+.setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-shrink: 0;
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto 30px;
-  padding-bottom: 26px;
-  border-bottom: 1px solid #cdd5e2;
+  gap: 24px;
+  min-height: 62px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--divider);
 }
-.page-header h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -.04em; }
-.settings-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 44px; flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin: 0 auto; }
-.settings-nav { display: flex; flex-direction: column; gap: 5px; }
-.settings-nav button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; color: #45546b; background: transparent; text-align: left; transition: background .18s, color .18s; }
-.settings-nav button:hover { background: #edf0f7; color: #4d5e7c; }
-.settings-nav button.active { color: var(--accent); background: #eaf0fc; border-color: #b8c8eb; font-weight: 600; }
-.nav-chevron { margin-left: auto; opacity: 0; }
-.settings-nav button.active .nav-chevron { opacity: .7; }
-/* 滚动仅作用于当前分组，不参与导航状态更新。 */
-.settings-content { min-width: 0; min-height: 0; overflow: auto; padding: 0 10px 92px 0; scrollbar-width: thin; scrollbar-color: #d5dbe6 transparent; }
-.setting-section { margin-bottom: 28px; }
-.section-heading { display: flex; align-items: center; gap: 9px; margin: 2px 0 13px; color: #45608b; }
-.section-heading h2 { margin: 0; font-size: 18px; font-weight: 600; color: #24344d; }
-.setting-card { overflow: hidden; border: 1px solid #cdd5e2; border-radius: 15px; background: white; box-shadow: 0 3px 12px #32456603; }
-.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; padding: 18px 22px; border-bottom: 1px solid #e0e5ed; }
-.setting-row:last-child { border-bottom: 0; }
-.setting-row.stacked { display: block; }
-/* 行内容由本地子组件渲染，穿透作用域以保证表单宽度约束生效。 */
-:deep(.setting-title) { font-size: 15px; line-height: 1.6; font-weight: 500; color: #26354b; }
-:deep(.setting-control) { min-width: 0; flex-shrink: 0; max-width: 100%; }
-:deep(.stacked .setting-control) { margin-top: 12px; width: 100%; }
-.switch { position: relative; display: block; width: 38px; height: 22px; }
-.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
-.switch span { position: absolute; inset: 0; border-radius: 20px; background: #8290a5; cursor: pointer; transition: background .2s; }
-.switch span::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: white; box-shadow: 0 1px 4px #26354c20; transition: transform .2s; }
+.setting-row:first-child { border-top: 0; }
+.setting-row.stacked { display: block; padding: 16px 20px; }
+/* 行内容由本地子组件渲染，穿透作用域以保证标题与控件布局生效。 */
+:deep(.setting-title) { font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text-label); }
+:deep(.setting-control) { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; min-width: 0; max-width: 100%; }
+:deep(.stacked .setting-control) { display: block; width: 100%; margin-top: 10px; }
+.switch { position: relative; display: block; flex-shrink: 0; width: 38px; height: 22px; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: #cfd6e2; cursor: pointer; transition: background .18s; }
+.switch span::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #26354c26; transition: transform .18s; }
 .switch input:checked + span { background: var(--accent); }
 .switch input:checked + span::before { transform: translateX(16px); }
-.switch input:focus-visible + span { outline: 3px solid #a7bcf1; outline-offset: 3px; }
-.segmented { display: flex; gap: 3px; padding: 4px; border-radius: 9px; background: #e9edf4; }
-.segmented button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 11px; border: 0; border-radius: 6px; background: transparent; color: #46556c; font-size: 14px; white-space: nowrap; }
-.segmented button:hover { color: #526b9d; }
-.segmented button.active { background: var(--accent); color: white; box-shadow: 0 1px 5px #273e6310; font-weight: 600; }
-.settings-page input:not([type=checkbox]), .settings-page select { min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #9caac0; border-radius: 8px; background: #fafbfe; color: #24344d; font-size: 15px; transition: border-color .18s, box-shadow .18s; }
-.settings-page input:not([type=checkbox]):focus, .settings-page select:focus { border-color: #4165bc; background: white; outline: none; box-shadow: 0 0 0 3px #edf2fd; }
-.settings-page input:disabled, .settings-page select:disabled { cursor: not-allowed; }
-.token-field { position: relative; width: 100%; }
+.switch input:focus-visible + span { outline: 2px solid #94abe4; outline-offset: 2px; }
+.segmented { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #f1f3f8; }
+.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #67748a; font-size: 13px; white-space: nowrap; }
+.segmented button:hover { color: #4c6287; }
+.segmented button.active { background: white; color: var(--accent); font-weight: 600; box-shadow: 0 1px 4px #273e631f; }
+.settings-page input:not([type=checkbox]), .settings-page select {
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d7deeb;
+  border-radius: 10px;
+  background: #fbfcfe;
+  color: var(--text-primary);
+  font-size: 14px;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.settings-page input:not([type=checkbox]):focus, .settings-page select:focus { border-color: #8099d8; background: white; outline: none; box-shadow: 0 0 0 3px #e8eefb; }
+.settings-page input:disabled, .settings-page select:disabled { border-color: #e3e7ef; background: #f1f3f7; color: #9aa4b5; cursor: not-allowed; }
+.token-field { position: relative; width: 360px; max-width: 100%; }
 .token-field input { width: 100%; padding-right: 44px !important; }
-.token-field button { position: absolute; right: 5px; top: 6px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #50627e; }
-.token-field button:hover { background: #edf1fa; color: var(--accent); }
-.proxy-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr) 100px; gap: 12px; margin: 0 22px 20px; padding: 16px; border: 1px solid #d2dbea; border-radius: 10px; background: #f8faff; }
-.proxy-grid label { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: #45546b; font-size: 14px; font-weight: 500; }
+.token-field button { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #7c8aa1; }
+.token-field button:hover { background: var(--accent-soft); color: var(--accent); }
+.proxy-grid { display: grid; grid-template-columns: 108px minmax(0, 1fr) 96px; gap: 12px; margin: 2px 20px 18px; padding: 14px; border: 1px solid #e9edf4; border-radius: 12px; background: #f8f9fc; }
+.proxy-grid label { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #5f6c80; font-size: 12px; }
 .proxy-grid input, .proxy-grid select { width: 100%; background: white !important; }
-.proxy-grid.disabled input, .proxy-grid.disabled select { background: #edf0f5 !important; color: #536078; border-color: #aeb9ca; }
-.file-btn { min-height: 38px; padding: 0 14px; border: 1px solid #d7e1f5; border-radius: 8px; color: #4f72c4; background: #eef3fc; font-size: 14px; }
-.file-btn:hover:not(:disabled) { background: #e2ebfb; }
-.file-btn:disabled { opacity: .5; cursor: default; }
-.alias-error { margin: 10px 2px 0; color: #c84d5a; font-size: 13px; }
-.backup-status { margin: 10px 2px 0; color: #3f6b4f; font-size: 13px; word-break: break-all; }
-.full-input { width: 100%; }
-.path-picker { display: flex; gap: 8px; }
+.proxy-grid.disabled input, .proxy-grid.disabled select { background: #f1f3f7 !important; }
+.file-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 96px; height: 36px; padding: 0 13px; border: 1px solid #dbe2ee; border-radius: 10px; background: white; color: #354966; font-size: 13px; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s, border-color .15s; }
+.file-btn:hover:not(:disabled) { border-color: #c8d4e9; background: #f5f8fd; color: var(--accent); }
+.file-btn:disabled { opacity: .55; cursor: default; }
+.file-btn svg { color: #7c8aa1; transition: color .15s; }
+.file-btn:hover:not(:disabled) svg { color: inherit; }
+.path-picker { display: flex; gap: 8px; width: 420px; max-width: 100%; }
 .path-picker input { flex: 1; min-width: 0; }
-.path-picker-btn { display: grid; flex-shrink: 0; place-items: center; width: 42px; height: 42px; border: 1px solid #9caac0; border-radius: 8px; background: #fafbfe; color: #50627e; }
-.path-picker-btn:hover { background: #edf1fa; color: var(--accent); }
-.hotkey-btn { width: 220px; height: 42px; padding: 0 12px; border: 1px solid #9caac0; border-radius: 8px; background: #fafbfe; color: #24344d; font-size: 15px; text-align: center; }
-.hotkey-btn:hover { background: #edf1fa; }
-.hotkey-btn.empty { color: #6b7a91; }
-.hotkey-btn.recording { border-color: #4165bc; background: white; color: var(--accent); box-shadow: 0 0 0 3px #edf2fd; }
-.loading-card { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 180px; color: #4c5d77; }
+.path-picker-btn { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border: 1px solid #d7deeb; border-radius: 10px; background: #fbfcfe; color: #7c8aa1; transition: color .15s, background .15s, border-color .15s; }
+.path-picker-btn:hover { border-color: #c8d4e9; background: #f5f8fd; color: var(--accent); }
+.hotkey-btn { width: 150px; max-width: 100%; height: 40px; padding: 0 12px; border: 1px solid #d7deeb; border-radius: 10px; background: #fbfcfe; color: var(--text-primary); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; transition: color .15s, background .15s, border-color .15s, box-shadow .15s; }
+.hotkey-btn:hover { border-color: #c8d4e9; background: #f5f8fd; }
+.hotkey-btn.empty { color: var(--text-muted); }
+.hotkey-btn.recording { border-color: #8099d8; background: white; color: var(--accent); box-shadow: 0 0 0 3px #e8eefb; }
+.about-hero { display: flex; align-items: center; gap: 14px; padding: 18px 20px; }
+.about-mark { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: #e9dcc3; color: #2b2b30; }
+.about-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.about-meta strong { color: #26324b; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.about-meta span { color: var(--text-muted); font-size: 12px; }
+.repo-link { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--text-primary); font-size: 14px; line-height: 1.6; text-align: right; overflow-wrap: anywhere; }
+.repo-link:hover { text-decoration: underline; }
+.repo-link svg { flex-shrink: 0; opacity: .75; }
+.status-error { margin: 10px 2px 0; color: #c84d5a; font-size: 13px; }
+.status-success { margin: 10px 2px 0; color: #3f6b4f; font-size: 13px; word-break: break-all; }
+.loading-card { display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px; padding-bottom: 80px; color: #7b879a; font-size: 14px; }
 .loading-card .spinner { width: 16px; height: 16px; border: 2px solid #dbe2f0; border-top-color: #6289e5; border-radius: 50%; }
 .spinner { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 900px) {
-  .settings-layout { grid-template-columns: 150px minmax(0, 1fr); gap: 24px; }
-  .setting-row { padding: 17px; gap: 12px; }
-  .proxy-grid { grid-template-columns: 90px minmax(0, 1fr); margin-left: 17px; margin-right: 17px; }
-  .proxy-grid label:last-child { grid-column: 1 / -1; }
-  #general .setting-row:last-child { align-items: flex-start; flex-direction: column; }
+@media (max-width: 760px) {
+  .setting-row { gap: 16px; padding: 13px 16px; }
+  .proxy-grid { margin: 2px 16px 16px; grid-template-columns: 96px minmax(0, 1fr) 88px; }
 }
 @media (max-width: 620px) {
-  .settings-page { padding: 64px 18px 84px; }
-  .page-header { margin-bottom: 18px; padding-bottom: 19px; }
-  .page-header h1 { font-size: 24px; }
-  .settings-layout { display: flex; flex-direction: column; gap: 20px; }
-  .settings-nav { flex-direction: row; flex-shrink: 0; gap: 4px; overflow-x: auto; }
-  .nav-chevron { display: none; }
-  .settings-nav button { justify-content: center; gap: 6px; width: auto; flex: 1 0 auto; min-height: 38px; padding: 8px; font-size: 14px; }
-  .settings-nav button svg { width: 17px; flex-shrink: 0; }
-  .settings-content { flex: 1; padding-right: 2px; padding-bottom: 24px; }
+  .settings-tabs { gap: 22px; overflow-x: auto; scrollbar-width: none; }
+  .settings-tabs::-webkit-scrollbar { display: none; }
+  .settings-content { margin-top: 16px; padding-bottom: 100px; }
+  .setting-row { flex-wrap: wrap; row-gap: 10px; }
+  .proxy-grid { grid-template-columns: 1fr; }
+  .hotkey-btn { width: 140px; }
   /* 窄窗口为应用导航保留底部空间，避免悬浮按钮遮挡表单。 */
   :global(.app:has(.settings-page) .navigator) {
     flex-direction: row;
@@ -426,9 +554,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
     bottom: 12px;
     transform: translateX(-50%);
   }
-  .setting-row { min-height: 69px; }
-  .proxy-grid { grid-template-columns: 1fr; }
-  .hotkey-btn { width: 160px; }
+}
+@media (max-width: 520px) {
+  :deep(.setting-control) { justify-content: flex-start; }
+  .segmented { width: 100%; }
+  .segmented button { flex: 1; }
+  .repo-link { justify-content: flex-start; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

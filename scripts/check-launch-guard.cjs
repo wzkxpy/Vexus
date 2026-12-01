@@ -16,7 +16,12 @@ fs.writeFileSync(electronStub, `
 globalThis.__vexusMonitorWindows = []
 exports.app = {
   isPackaged: false,
+  getName: () => 'vexus-test',
+  getVersion: () => '1.0.0',
   getPath: () => ${JSON.stringify(logRoot)}
+}
+exports.ipcMain = {
+  on: () => {}
 }
 exports.BrowserWindow = {
   getAllWindows: () => globalThis.__vexusMonitorWindows
@@ -71,6 +76,9 @@ try {
   container.register('routeRepo', {
     getPlayingRouteId: () => null,
     belongsToGame: () => true
+  })
+  container.register('gameService', {
+    getGame: () => null
   })
 
   ;(async () => {

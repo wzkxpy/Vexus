@@ -30,11 +30,11 @@
           <span v-else class="value">{{ s.playDate }}</span>
 
           <!-- start time -->
-          <input v-if="editingId === s.id" type="time" v-model="edit.startTime" :disabled="mode === 'duration'" />
+          <input v-if="editingId === s.id" type="time" step="1" v-model="edit.startTime" :disabled="mode === 'duration'" />
           <span v-else class="value">{{ s.startedAt ? formatLocalTime(new Date(s.startedAt)) : '-' }}</span>
 
           <!-- end time -->
-          <input v-if="editingId === s.id" type="time" v-model="edit.endTime" :disabled="mode === 'duration'" />
+          <input v-if="editingId === s.id" type="time" step="1" v-model="edit.endTime" :disabled="mode === 'duration'" />
           <span v-else class="value">{{ s.endedAt ? formatLocalTime(new Date(s.endedAt)) : '-' }}</span>
 
           <!-- duration -->
@@ -365,6 +365,7 @@ onBeforeUnmount(() => {
 
 /* 编辑状态 */
 const editingId = ref<string | null>(null)
+const originalSession = ref<Session | null>(null)
 
 const mode = ref<'time' | 'duration'>('time')
 
@@ -422,6 +423,7 @@ const createSession = () => {
   draftSession.value = session
 
   editingId.value = id
+  originalSession.value = null
 
   edit.id = id
   edit.playDate = session.playDate
@@ -440,6 +442,7 @@ const startEdit = (s: Session) => {
   if (editingId.value) return
 
   editingId.value = s.id
+  originalSession.value = s
 
   edit.id = s.id
   edit.playDate = s.playDate
@@ -460,6 +463,7 @@ const startEdit = (s: Session) => {
 const cancel = () => {
   draftSession.value = null
   editingId.value = null
+  originalSession.value = null
 }
 
 /* 切换模式 */
@@ -481,16 +485,31 @@ const save = async () => {
   if (mode.value === 'time') {
     if (!edit.startTime || !edit.endTime) return
 
-    const start = new Date(`${edit.playDate}T${edit.startTime}:00`)
-    const end = new Date(`${edit.playDate}T${edit.endTime}:00`)
-    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return
-    if (end.getTime() < start.getTime()) {
-      end.setDate(end.getDate() + 1)
-    }
+    const original = originalSession.value
+    // 时间字段未改动时复用原时间戳，避免仅编辑线路等操作重算会话时间。
+    if (
+      original &&
+      original.startedAt !== null &&
+      original.endedAt !== null &&
+      edit.playDate === original.playDate &&
+      edit.startTime === formatLocalTime(new Date(original.startedAt)) &&
+      edit.endTime === formatLocalTime(new Date(original.endedAt))
+    ) {
+      startedAt = original.startedAt
+      endedAt = original.endedAt
+      duration_s = original.duration
+    } else {
+      const start = new Date(`${edit.playDate}T${edit.startTime}`)
+      const end = new Date(`${edit.playDate}T${edit.endTime}`)
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return
+      if (end.getTime() < start.getTime()) {
+        end.setDate(end.getDate() + 1)
+      }
 
-    startedAt = start.toISOString()
-    endedAt = end.toISOString()
-    duration_s = Math.round((end.getTime() - start.getTime()) / 1000)
+      startedAt = start.toISOString()
+      endedAt = end.toISOString()
+      duration_s = Math.round((end.getTime() - start.getTime()) / 1000)
+    }
   }
 
   const session: Session = {
@@ -514,6 +533,7 @@ const save = async () => {
   await gameStore.refreshGame(game.value!.id)  // 数据库触发器已重算总时长，同步刷新前端缓存
   draftSession.value = null
   editingId.value = null
+  originalSession.value = null
 }
 
 /* 删除 */
@@ -671,7 +691,7 @@ const removeSession = async (s: Session) => {
 
 .session-item {
   display: grid;
-  grid-template-columns: 104px 92px 92px 92px minmax(104px, 1fr) minmax(170px, auto);
+  grid-template-columns: 128px 108px 108px 92px minmax(80px, 1fr) minmax(170px, auto);
   min-width: 780px;
   gap: 10px;
   align-items: center;

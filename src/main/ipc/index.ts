@@ -9,7 +9,7 @@ import * as path from 'path'
 import { GameService } from '../database/game.service'
 import { SessionService } from '../database/session.service'
 import { Game, NewGame, Route, RouteStatus, RouteTree, Session, GAME_METADATA_SECTIONS } from '@/shared/types'
-import type { BackupExportResult, GameMetadataSection, ProviderSource } from '@/shared/types'
+import type { AppInfo, BackupExportResult, GameMetadataSection, ProviderSource } from '@/shared/types'
 import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
@@ -28,6 +28,9 @@ import { setAutoLaunch } from '../services/autoLaunch'
 type InvokeHandler = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
 
 const DESTRUCTIVE_CHANNELS = new Set(['deleteGame', 'deleteSession', 'deleteSeries'])
+
+const REPOSITORY_URL = 'https://github.com/wzkxpy/Vexus'
+const ISSUES_URL = 'https://github.com/wzkxpy/Vexus/issues'
 
 // 统一记录 IPC 失败；错误原样抛回渲染进程，保持现有错误提示。
 function handle(channel: string, handler: InvokeHandler) {
@@ -247,6 +250,20 @@ export function registerSettingsIPC(voiceActorAliasService: VoiceActorAliasServi
   })
   handle('openVoiceActorAliasesFile', () => {
     return voiceActorAliasService.openFile()
+  })
+  handle('getAppInfo', () => {
+    const info: AppInfo = {
+      version: app.getVersion(),
+      repositoryUrl: REPOSITORY_URL,
+      issuesUrl: ISSUES_URL
+    }
+    return info
+  })
+  handle('openRepository', async () => {
+    await shell.openExternal(REPOSITORY_URL)
+  })
+  handle('openIssues', async () => {
+    await shell.openExternal(ISSUES_URL)
   })
 }
 

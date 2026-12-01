@@ -3,6 +3,7 @@
 /// <reference types="vite/client" />
 export {}
 import type {
+  AppInfo,
   BackupExportResult,
   BackupProgress,
   CharacterDraft,
@@ -79,6 +80,9 @@ declare global {
       getSetting: <K extends keyof Settings>(key: K) => Promise<Settings[K]>
       setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<void>
       openVoiceActorAliasesFile: () => Promise<void>
+      getAppInfo: () => Promise<AppInfo>
+      openRepository: () => Promise<void>
+      openIssues: () => Promise<void>
     },
     
     providerAPI: {

@@ -9,6 +9,12 @@ export type GameSortType =
     | 'lastRunAt' // 最近游玩时间
     | 'custom' // 自定义排序 sortNum
 
+export interface AppInfo {
+  version: string
+  repositoryUrl: string
+  issuesUrl: string
+}
+
 export interface Settings {
   // 通用设置
   autoLaunch: boolean  // 开机自启

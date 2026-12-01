@@ -25,6 +25,7 @@
             :src="c.avatarPath || defaultCharacterAvatar"
             :alt="c.name"
             class="character-avatar"
+            draggable="false"
             @error="handleAvatarError"
           />
 
@@ -251,6 +252,7 @@ const openEdit = (type: keyof Game) => {
   height: 60px;
   border-radius: 10px;
   object-fit: cover;
+  -webkit-user-drag: none;
 }
 
 .character-info {

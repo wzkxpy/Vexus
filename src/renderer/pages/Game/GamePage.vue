@@ -111,7 +111,6 @@
         <div class="tabs">
           <button :class="{ active: activeTab === 'overview' }" @click="activeTab = 'overview'">概览</button>
           <button :class="{ active: activeTab === 'stats' }" @click="activeTab = 'stats'">统计</button>
-          <button :class="{ active: activeTab === 'guide' }" @click="activeTab = 'guide'">攻略</button>
         </div>
 
         <div class="tab-content">
