@@ -39,4 +39,6 @@ export interface Settings {
   gameSortOrder: 'asc' | 'desc'
   // 游戏库显示设置
   librarySeriesMode: boolean
+  // 游玩记录设置
+  ignoreShortSessionSeconds: number // 低于该时长（秒）的自动记录不保存；0 为关闭
 }

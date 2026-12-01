@@ -24,7 +24,8 @@ const store = new Store<Settings>({
     },
     gameSortType: 'addedAt',
     gameSortOrder: 'asc',
-    librarySeriesMode: false
+    librarySeriesMode: false,
+    ignoreShortSessionSeconds: 0
   }
 })
 

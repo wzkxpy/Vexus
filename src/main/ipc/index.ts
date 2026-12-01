@@ -246,6 +246,13 @@ export function registerSettingsIPC(voiceActorAliasService: VoiceActorAliasServi
       setAutoLaunch(Boolean(value))
       return
     }
+    if (key === 'ignoreShortSessionSeconds') {
+      const thresholdSeconds = Math.trunc(Number(value))
+      if (!Number.isFinite(thresholdSeconds) || thresholdSeconds < 0 || thresholdSeconds > 86400) {
+        throw new UserError('Invalid ignore threshold')
+      }
+      return setSetting(key, thresholdSeconds)
+    }
     return setSetting(key, value)
   })
   handle('openVoiceActorAliasesFile', () => {

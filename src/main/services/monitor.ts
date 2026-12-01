@@ -6,6 +6,7 @@ import type { SessionService } from '../database/session.service'
 import type { RouteRepository } from '../database/route.repo'
 import { formatLocalDate } from '../../shared/utils';
 import { logger } from '../logger'
+import { getSetting } from '../settings'
 
 export class GameMonitor {
   private pids: Set<number> = new Set();
@@ -112,6 +113,16 @@ export class GameMonitor {
     
     this.endedAtMs = Date.now()
     const duration = Math.floor((this.endedAtMs - this.startedAtMs) / 1000) // seconds
+    // 只丢弃自动记录；手动与导入记录不经过这里，不受该阈值影响。
+    const ignoreShortSessionSeconds = getSetting('ignoreShortSessionSeconds')
+    if (ignoreShortSessionSeconds > 0 && duration < ignoreShortSessionSeconds) {
+      logger.info('playtime', 'short auto session ignored', {
+        gameId: this.gameId,
+        duration,
+        thresholdSeconds: ignoreShortSessionSeconds
+      })
+      return
+    }
     const playDate = formatLocalDate(new Date(this.startedAtMs));
     // 线路可能在游戏运行期间被删除，保留下时长而不是让记录写入失败。
     const routeId = this.routeId && this.routeRepo.belongsToGame(this.routeId, this.gameId)

@@ -49,6 +49,7 @@ import { useRouteStore } from '@/renderer/stores/route.store'
 import { getRouteColor } from '@/shared/routeColors'
 import SessionModal from '../SessionModal.vue'
 import { useUIStore } from '@/renderer/stores/ui.store'
+import { splitSessionByLocalDay } from './dailyPlaytime'
 
 Chart.register(
   BarElement,
@@ -83,47 +84,52 @@ watch(
   { immediate: true }
 )
 
+const dailyParts = computed(() => sessions.value.flatMap(splitSessionByLocalDay))
+
 const dailyPlaytime = computed(() => {
-  const map: Record<string, number> = {}
-  for (const s of sessions.value) {
-    const date = s.playDate
-    map[date] = (map[date] || 0) + Math.round(s.duration / 60)
+  const secondsByDate: Record<string, number> = {}
+  for (const part of dailyParts.value) {
+    secondsByDate[part.date] = (secondsByDate[part.date] || 0) + part.seconds
   }
-  return map
+
+  const minutesByDate: Record<string, number> = {}
+  for (const [date, seconds] of Object.entries(secondsByDate)) {
+    minutesByDate[date] = Math.round(seconds / 60)
+  }
+  return minutesByDate
 })
 
 const chartData = computed<ChartData<'bar'>>(() => {
   const routeIds = new Set(gameRoutes.value.map(item => item.id))
   const dates = new Set<string>()
-  const minutesByRoute = new Map<string, Map<string, number>>()
+  const secondsByRoute = new Map<string, Map<string, number>>()
   const unassigned = new Map<string, number>()
 
-  const addMinutes = (bucket: Map<string, number>, date: string, value: number) => {
+  const addSeconds = (bucket: Map<string, number>, date: string, value: number) => {
     bucket.set(date, (bucket.get(date) ?? 0) + value)
   }
 
-  for (const session of sessions.value) {
-    const date = session.playDate
+  for (const part of dailyParts.value) {
+    const date = part.date
     dates.add(date)
-    const minutes = Math.round(session.duration / 60)
-    if (session.routeId && routeIds.has(session.routeId)) {
-      let bucket = minutesByRoute.get(session.routeId)
+    if (part.routeId && routeIds.has(part.routeId)) {
+      let bucket = secondsByRoute.get(part.routeId)
       if (!bucket) {
         bucket = new Map()
-        minutesByRoute.set(session.routeId, bucket)
+        secondsByRoute.set(part.routeId, bucket)
       }
-      addMinutes(bucket, date, minutes)
+      addSeconds(bucket, date, part.seconds)
     } else {
-      addMinutes(unassigned, date, minutes)
+      addSeconds(unassigned, date, part.seconds)
     }
   }
 
   const labels = [...dates].sort()
   const datasets: ChartData<'bar'>['datasets'] = gameRoutes.value
-    .filter(item => minutesByRoute.has(item.id))
+    .filter(item => secondsByRoute.has(item.id))
     .map(item => ({
       label: item.name,
-      data: labels.map(date => minutesByRoute.get(item.id)?.get(date) ?? 0),
+      data: labels.map(date => Math.round((secondsByRoute.get(item.id)?.get(date) ?? 0) / 60)),
       backgroundColor: getRouteColor(item),
       stack: 'playtime',
       maxBarThickness: 34
@@ -132,7 +138,7 @@ const chartData = computed<ChartData<'bar'>>(() => {
   if (unassigned.size > 0) {
     datasets.push({
       label: '未归属',
-      data: labels.map(date => unassigned.get(date) ?? 0),
+      data: labels.map(date => Math.round((unassigned.get(date) ?? 0) / 60)),
       backgroundColor: '#b0b9c8',
       stack: 'playtime',
       maxBarThickness: 34

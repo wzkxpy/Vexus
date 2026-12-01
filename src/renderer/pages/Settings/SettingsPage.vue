@@ -58,6 +58,13 @@
                 <label class="switch"><input v-model="form.subTitle" type="checkbox" aria-label="区分主副标题"
                     @change="save('subTitle')"><span /></label>
               </SettingRow>
+              <SettingRow title="忽略短暂记录（0 为关闭）">
+                <label class="seconds-field">
+                  <input aria-label="忽略短暂记录时长（秒），0 为关闭" v-model.number="form.ignoreShortSessionSeconds"
+                    type="number" min="0" max="86400" step="1" @blur="saveIgnoreThreshold" @keydown.enter="blurInput">
+                  <span>秒</span>
+                </label>
+              </SettingRow>
               <SettingRow title="声优马甲映射">
                 <button class="file-btn" type="button" :disabled="openingFile" @click="openVoiceActorAliasesFile">
                   <FileText :size="15" />{{ openingFile ? '打开中…' : '配置' }}
@@ -191,7 +198,7 @@ const themeOptions = [
 const settingsStore = useSettingsStore()
 
 // 与主进程 Settings 保持相同结构；默认值仅用于加载期间兜底。
-const form = reactive<Settings>({ autoLaunch: false, theme: 'system', gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', librarySeriesMode: false })
+const form = reactive<Settings>({ autoLaunch: false, theme: 'system', gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', librarySeriesMode: false, ignoreShortSessionSeconds: 0 })
 const loading = ref(true), showToken = ref(false), activeSection = ref('general')
 const aliasError = ref(''), openingFile = ref(false)
 const openingLogs = ref(false), logsError = ref('')
@@ -303,6 +310,16 @@ async function save(key: keyof Settings) {
   }
 }
 function setValue<K extends keyof Settings>(key: K, value: Settings[K]) { form[key] = value; save(key) }
+// 阈值以秒保存，0 为关闭；失焦时取整并夹取到合法范围，空值或非法输入回退为已保存值。
+function saveIgnoreThreshold() {
+  const current = form.ignoreShortSessionSeconds
+  const stored = settingsStore.settings?.ignoreShortSessionSeconds ?? 0
+  const value = typeof current === 'number' ? Math.round(current) : NaN
+  form.ignoreShortSessionSeconds = Number.isFinite(value)
+    ? Math.min(86400, Math.max(0, value))
+    : stored
+  save('ignoreShortSessionSeconds')
+}
 // Proxy 是嵌套对象，任一字段变化后保存整个对象。
 function saveProxy() { save('proxy') }
 function blurInput(event: KeyboardEvent) { (event.target as HTMLInputElement).blur() }
@@ -484,6 +501,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .switch input:checked + span { background: var(--accent); }
 .switch input:checked + span::before { transform: translateX(16px); }
 .switch input:focus-visible + span { outline: 2px solid #94abe4; outline-offset: 2px; }
+.seconds-field { display: flex; align-items: center; gap: 8px; }
+.seconds-field input { width: 110px; text-align: right; }
+.seconds-field span { color: var(--text-muted); font-size: 13px; }
 .segmented { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #f1f3f8; }
 .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #67748a; font-size: 13px; white-space: nowrap; }
 .segmented button:hover { color: #4c6287; }
