@@ -240,7 +240,6 @@ type TabValue = 'overview' | RangeGranularity
 interface DateRange { start: string; end: string }
 
 const BAR_COLOR = '#3156b4'
-const TODAY_BAR_COLOR = '#1f3d80'
 const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
 const router = useRouter()
@@ -540,7 +539,6 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
 
   const labels: string[] = []
   const values: number[] = []
-  const backgroundColors: string[] = []
 
   if (value === 'year') {
     // 年报以小时为单位（保留一位小数），与总览分布图一致。
@@ -551,10 +549,8 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
     for (let month = 0; month < 12; month += 1) {
       labels.push(`${month + 1}月`)
       values.push(Math.round(monthTotals[month] / 360) / 10)
-      backgroundColors.push(BAR_COLOR)
     }
   } else {
-    const today = formatLocalDate(new Date())
     const endDate = parseLocalDate(period.end)
     for (
       const cursor = parseLocalDate(period.start);
@@ -566,7 +562,6 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
         value === 'week' ? WEEKDAY_LABELS[weekdayIndex(key)] : String(cursor.getDate())
       )
       values.push(Math.round((rangeTotalsByDate.value.get(key) ?? 0) / 60))
-      backgroundColors.push(key === today ? TODAY_BAR_COLOR : BAR_COLOR)
     }
   }
 
@@ -574,7 +569,7 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
     labels,
     datasets: [{
       data: values,
-      backgroundColor: backgroundColors,
+      backgroundColor: BAR_COLOR,
       borderRadius: 3,
       maxBarThickness: 28
     }]

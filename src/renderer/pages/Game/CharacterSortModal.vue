@@ -41,7 +41,9 @@
             <button title="下移" aria-label="下移" :disabled="index === draftCharacters.length - 1" @click="moveCharacter(index, index + 1)"><ArrowDown :size="14" /></button>
             <button title="置底" aria-label="置底" :disabled="index === draftCharacters.length - 1" @click="moveCharacter(index, draftCharacters.length - 1)"><ChevronsDown :size="14" /></button>
           </div>
+          <button class="delete-btn" title="删除角色" aria-label="删除角色" @click="removeCharacter(index)"><Trash2 :size="14" /></button>
         </div>
+        <p v-if="!draftCharacters.length" class="empty-list">暂无角色</p>
       </div>
 
       <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -77,7 +79,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, GripVertical, X } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, GripVertical, Trash2, X } from '@lucide/vue'
 import type { CharacterDraft, ProviderSource } from '@/shared/types'
 import { useGameStore } from '@/renderer/stores/game.store'
 import defaultCharacterAvatar from '@/renderer/assets/images/akarin.webp'
@@ -127,6 +129,12 @@ const moveCharacter = (from: number, to: number) => {
   if (from === to || to < 0 || to >= draftCharacters.value.length) return
   const [character] = draftCharacters.value.splice(from, 1)
   draftCharacters.value.splice(to, 0, character)
+  errorMessage.value = ''
+}
+
+const removeCharacter = (index: number) => {
+  draftCharacters.value.splice(index, 1)
+  resetDrag()
   errorMessage.value = ''
 }
 
@@ -296,6 +304,23 @@ const saveCharacters = async () => {
 }
 .move-actions button:hover:not(:disabled) { color: #456bc3; border-color: #bdcbed; background: #f2f6fd; }
 .move-actions button:disabled { opacity: 0.35; cursor: default; }
+
+.delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #a3acbb;
+  background: transparent;
+  cursor: pointer;
+}
+.delete-btn:hover { color: #c84d5a; border-color: #f0ccd0; background: #fdf0f1; }
+
+.empty-list { margin: 0; padding: 26px 0; color: #98a1b1; font-size: 13px; text-align: center; }
 
 .error-message { margin: 10px 0 0; color: #c84d5a; font-size: 13px; }
 .modal-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 18px; gap: 9px; }

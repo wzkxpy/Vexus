@@ -20,17 +20,12 @@
       <div><span>日均时长</span><strong>{{ avgDaily }}</strong><small>分钟</small></div>
     </div>
 
-    <SessionModal
-      v-if="uiStore.activeModal === 'session'"
-      @close="uiStore.activeModal = null"
-    />
-
   </div>
 </template>
 
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Bar } from 'vue-chartjs'
 import {
   Chart,
@@ -47,7 +42,6 @@ import { useSessionStore } from '@/renderer/stores/session.store'
 import { useGameStore } from '@/renderer/stores/game.store'
 import { useRouteStore } from '@/renderer/stores/route.store'
 import { getRouteColor } from '@/shared/routeColors'
-import SessionModal from '../SessionModal.vue'
 import { useUIStore } from '@/renderer/stores/ui.store'
 import { splitSessionByLocalDay } from '@/shared/utils/playtime'
 
@@ -64,10 +58,6 @@ const uiStore = useUIStore()
 const gameStore = useGameStore()
 const sessionStore = useSessionStore()
 const routeStore = useRouteStore()
-// 弹窗随标签页卸载，同步清除全局状态，避免切回后重新弹出。
-onBeforeUnmount(() => {
-  if (uiStore.activeModal === 'session') uiStore.activeModal = null
-})
 const game = computed(() => {
   const id = route.params.id as string
   return gameStore.getGameById(id)
@@ -175,7 +165,15 @@ const chartOptions: ChartOptions<'bar'> = {
     x: {
       stacked: true,
       grid: { display: false },
-      ticks: { color: '#8d96a6', font: { size: 10 } },
+      // 横轴只展示月-日，悬停提示仍保留完整日期；
+      // category 轴的 tickValue 是索引，需经 getLabelForValue 还原为日期标签
+      ticks: {
+        color: '#8d96a6',
+        font: { size: 10 },
+        callback: function (value) {
+          return String(this.getLabelForValue(Number(value))).replace(/^\d{4}-/, '')
+        }
+      },
       border: { display: false }
     },
     y: {

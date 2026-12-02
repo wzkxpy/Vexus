@@ -72,7 +72,6 @@ function select() {
   object-fit: cover;
   -webkit-user-drag: none; /* 禁止拖动图片 */
   transition: transform 0.3s ease; /* 平滑放大动画 */
-  will-change: transform, filter; /* 提前告知浏览器优化 */
 }
 
 

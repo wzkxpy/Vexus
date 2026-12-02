@@ -80,7 +80,7 @@
     "chart.js": "^4.5.1",
     "electron-store": "^11.0.2",
     "pinia": "^3.0.4",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "undici": "^8.3.0",
     "vue": "^3.5.27",
     "vue-chartjs": "^5.3.3",

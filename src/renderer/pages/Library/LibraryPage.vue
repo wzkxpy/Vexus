@@ -367,7 +367,7 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
 /* ===== Game Grid ===== */
 .game-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px;
 }
 </style>

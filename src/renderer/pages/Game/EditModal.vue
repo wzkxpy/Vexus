@@ -60,6 +60,20 @@
           </div>
         </template>
 
+        <template v-else-if="type === 'personalScore'">
+          <label class="field">
+            <input
+              v-model="form.personalScore"
+              type="number"
+              inputmode="decimal"
+              min="1"
+              max="10"
+              step="any"
+              placeholder="1 – 10，支持小数"
+            />
+          </label>
+        </template>
+
         <template v-else-if="type === 'basicInfo'">
           <div class="field-grid">
             <label class="field full">
@@ -182,7 +196,7 @@ const game = computed(() => {
   return gameStore.getGameById(id)
 })
 
-const props = defineProps<{ type: keyof Game }>()
+const props = defineProps<{ type: keyof Game | 'personalScore' }>()
 const emit = defineEmits(['close'])
 
 const form = reactive<Record<string, any>>({})
@@ -225,13 +239,18 @@ const canUpdate = computed(() => {
 
 // 初始化 form 数据
 if (game.value) {
-  const value = game.value[props.type]
-  if (typeof value === 'object' && value !== null) {
-    form[props.type] = Array.isArray(value)
-      ? [...value]
-      : { ...value }
+  if (props.type === 'personalScore') {
+    const score = game.value.record.personalScore
+    form.personalScore = score == null ? '' : String(score)
   } else {
-    form[props.type] = value
+    const value = game.value[props.type]
+    if (typeof value === 'object' && value !== null) {
+      form[props.type] = Array.isArray(value)
+        ? [...value]
+        : { ...value }
+    } else {
+      form[props.type] = value
+    }
   }
 
   if (props.type === 'basicInfo') {
@@ -254,7 +273,8 @@ const title = computed(() => {
     exePath: '游戏路径',
     description: '游戏简介',
     basicInfo: '基础信息',
-    externalScore: '外部评分',
+    externalScore: '网站评分',
+    personalScore: '我的评分',
     tags: '标签',
     staff: '制作人员'
   }
@@ -378,7 +398,8 @@ const handleSave = async () => {
   saving.value = true
   errorMessage.value = ''
   try {
-    const payload = { ...form } as Partial<Game>
+    // personalScore 不是 Game 顶层字段，payload 需单独组装避免污染游戏对象
+    const payload: Partial<Game> = props.type === 'personalScore' ? {} : { ...form } as Partial<Game>
     if (props.type === 'basicInfo') {
       const originalTitle = String(form.originalTitle ?? '').trim()
       if (!originalTitle) {
@@ -409,6 +430,23 @@ const handleSave = async () => {
       } catch (error) {
         errorMessage.value = error instanceof Error ? error.message : '评分格式不正确。'
         return
+      }
+    }
+
+    if (props.type === 'personalScore') {
+      const raw = String(form.personalScore ?? '').trim()
+      let score: number | undefined
+      if (raw !== '') {
+        const parsed = Number(raw)
+        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 10) {
+          errorMessage.value = '评分应为 1–10 的数字。'
+          return
+        }
+        score = parsed
+      }
+      payload.record = {
+        ...game.value.record,
+        personalScore: score
       }
     }
 
@@ -576,6 +614,12 @@ textarea {
 input::placeholder,
 textarea::placeholder {
   color: #a3adbd;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
 input:hover,

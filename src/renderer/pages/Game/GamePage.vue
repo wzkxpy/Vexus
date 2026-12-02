@@ -77,7 +77,8 @@
 
           <!-- 游玩数据 -->
           <div class="stats-row">
-            <div class="stat-item"><span class="stat-label">游玩状态</span>
+            <div class="stat-item">
+              <span class="stat-label" title="游玩状态"><CircleDot :size="14" aria-hidden="true" /></span>
               <OptionsMenu :items="statusItems" :context="game" :selected="game.record.playStatus">
                 <template #button>
                   <button class="status-btn">{{ currentStatus }}</button>
@@ -85,21 +86,27 @@
               </OptionsMenu>
             </div>
             <div class="stat-item">
-              <span class="stat-label">游玩时长</span>
-              <button type="button" title="点击或右键切换时长格式"
+              <span class="stat-label" title="游玩时长"><Clock :size="14" aria-hidden="true" /></span>
+              <button type="button"
                 ref="playtimeElement"
                 class="playtime"
-                @click="togglePlaytimeFormat"
+                @click="uiStore.activeModal = 'session'"
                 @contextmenu.prevent="togglePlaytimeFormat"
               >
                 {{ formattedPlaytime }}
               </button>
             </div>
             <div class="score-section" v-if="game.externalScore">
-              <span class="score-title">网站评分</span>
+              <span class="score-title" title="网站评分"><Star :size="14" aria-hidden="true" /></span>
               <span class="score-values">{{ scoreLine }}</span>
               <button class="edit-btn" aria-label="编辑评分" title="编辑" @click="openEdit('externalScore')">
                 <Pencil :size="13" />
+              </button>
+            </div>
+            <div class="score-section">
+              <span class="score-title" title="我的评分"><Star :size="14" fill="#e0a92e" stroke="#e0a92e" aria-hidden="true" /></span>
+              <button class="my-score-btn" :class="{ unset: game.record.personalScore == null }" :aria-label="`我的评分：${personalScoreText}`" @click="openEdit('personalScore')">
+                {{ personalScoreText }}
               </button>
             </div>
           </div>
@@ -121,9 +128,14 @@
       </div>
     </div>
 
+    <SessionModal
+      v-if="uiStore.activeModal === 'session'"
+      @close="uiStore.activeModal = null"
+    />
+
     <EditModal
       v-if="uiStore.activeModal?.startsWith('edit-')"
-      :type="uiStore.activeModal.replace('edit-', '') as keyof Game"
+      :type="uiStore.activeModal.replace('edit-', '') as keyof Game | 'personalScore'"
       @close="uiStore.activeModal = null"
     />
 
@@ -159,12 +171,13 @@ import { useUIStore } from '@/renderer/stores/ui.store'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 import OptionsMenu from '@/renderer/components/OptionsMenu.vue'
 import EditModal from './EditModal.vue'
+import SessionModal from './SessionModal.vue'
 import GameStats from './tabs/GameStats.vue'
 import GameOverview from './tabs/GameOverview.vue'
 import GameGuide from './tabs/GameGuide.vue'
 import { Game, TitleSplit } from '@/shared/types'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Gamepad2, Pencil, Play, Settings, Square } from '@lucide/vue'
+import { ArrowLeft, CircleDot, Clock, Gamepad2, Pencil, Play, Settings, Square, Star } from '@lucide/vue'
 import router from '@/renderer/router'
 import MediaModal from './MediaModal.vue'
 import ExternalIdsModal from './ExternalIdsModal.vue'
@@ -296,6 +309,13 @@ const scoreLine = computed(() => {
   ].join('/')
 })
 
+// 我的评分（1–10，点击数值打开编辑框）；整数展示一位小数
+const personalScoreText = computed(() => {
+  const score = game.value?.record.personalScore
+  if (score == null) return '-'
+  return Number.isInteger(score) ? score.toFixed(1) : String(score)
+})
+
 // 游戏启动 / 停止
 const isRunning = computed(() => runtimeStore.isGameRunning(game.value?.id || ''))
 const launchBlocked = computed(() => runtimeStore.isRunning && !isRunning.value)
@@ -394,7 +414,7 @@ const activeTab = ref<'overview' | 'stats' | 'guide'>('overview')
 
 // 编辑框
 // const editType = ref<keyof Game | null>(null)
-const openEdit = (type: keyof Game) => {
+const openEdit = (type: keyof Game | 'personalScore') => {
   // editType.value = type
   uiStore.activeModal = 'edit-' + type
 }
@@ -534,10 +554,12 @@ button:focus-visible { outline: 3px solid #91b4ff; outline-offset: 4px; }
 .settings-btn:hover, .edit-btn:hover { background: #eaf0fc; color: var(--accent); }
 .stats-row { display: flex; flex-wrap: wrap; gap: 16px 24px; padding-top: 12px; border-top: 1px solid #eef0f5; }
 .stat-item, .score-section { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.stat-label, .score-title { color: #939caf; font-size: 11px; }
+.stat-label, .score-title { display: inline-flex; align-items: center; color: #939caf; }
 .status-btn { padding: 4px 9px; border: 0; border-radius: 6px; background: #edf2fc; color: var(--accent); font-size: 12px; }
 .playtime { border: 0; padding: 3px 0; background: transparent; color: #4d5e7d; font-size: 13px; font-weight: 600; }
 .score-values { color: #465773; font-size: 12px; font-variant-numeric: tabular-nums; }
+.my-score-btn { border: 0; padding: 3px 0; background: transparent; color: #465773; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.my-score-btn.unset { color: #9aa4b6; font-weight: 400; }
 .edit-btn { display: grid; place-items: center; width: 23px; height: 23px; border: 0; border-radius: 6px; background: #f3f5fa; color: #8b97ad; }
 .tabs {
   position: sticky;
