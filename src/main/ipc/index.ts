@@ -209,6 +209,13 @@ export function registerDBIPC(
   handle('assignTagToRoute', (_, gameId: string, tag: string, routeId: string) => {
     return sessionService.assignTagToRoute(gameId, tag, routeId)
   })
+  // Playtime stats
+  handle('getPlaytimeGlobals', () => {
+    return sessionService.getPlaytimeGlobals()
+  })
+  handle('getPlaytimeRange', (_, startDate: string, endDate: string, previousStartDate: string, previousEndDate: string) => {
+    return sessionService.getPlaytimeRange(startDate, endDate, previousStartDate, previousEndDate)
+  })
   // Route
   handle('getGameRouteTree', (_, gameId: string) => {
     if (typeof gameId !== 'string' || !gameId) throw new UserError('Invalid game id')

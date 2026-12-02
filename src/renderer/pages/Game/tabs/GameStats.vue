@@ -49,7 +49,7 @@ import { useRouteStore } from '@/renderer/stores/route.store'
 import { getRouteColor } from '@/shared/routeColors'
 import SessionModal from '../SessionModal.vue'
 import { useUIStore } from '@/renderer/stores/ui.store'
-import { splitSessionByLocalDay } from './dailyPlaytime'
+import { splitSessionByLocalDay } from '@/shared/utils/playtime'
 
 Chart.register(
   BarElement,

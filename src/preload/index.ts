@@ -9,6 +9,8 @@ import type {
   GameCandidate,
   GameMetadataSection,
   NewGame,
+  PlaytimeGlobals,
+  PlaytimeRangeData,
   ProviderSectionResult,
   ProviderSource,
   Route,
@@ -50,6 +52,16 @@ contextBridge.exposeInMainWorld('databaseAPI', {
     ipcRenderer.invoke('importSessions', gameId, text),
   assignTagToRoute: (gameId: string, tag: string, routeId: string): Promise<void> =>
     ipcRenderer.invoke('assignTagToRoute', gameId, tag, routeId),
+
+  getPlaytimeGlobals: (): Promise<PlaytimeGlobals> =>
+    ipcRenderer.invoke('getPlaytimeGlobals'),
+  getPlaytimeRange: (
+    startDate: string,
+    endDate: string,
+    previousStartDate: string,
+    previousEndDate: string
+  ): Promise<PlaytimeRangeData> =>
+    ipcRenderer.invoke('getPlaytimeRange', startDate, endDate, previousStartDate, previousEndDate),
 
   getGameRouteTree: (gameId: string): Promise<{ routes: Route[]; tree: RouteTree }> =>
     ipcRenderer.invoke('getGameRouteTree', gameId),

@@ -1,7 +1,23 @@
 import { Session, SessionSource } from '@/shared/types'
 import type { Database } from 'better-sqlite3'
 
+export interface SessionStatsRow {
+  gameId: string
+  localDate: string
+  startedAt: string | null
+  endedAt: string | null
+  duration: number
+}
 
+function toStatsRow(row: any): SessionStatsRow {
+  return {
+    gameId: row.game_id,
+    localDate: row.local_date,
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    duration: row.duration
+  }
+}
 
 export class SessionRepository {
   constructor(private db: Database) {}
@@ -95,6 +111,24 @@ export class SessionRepository {
       duration: row.duration,
       source: row.source as SessionSource
     }))
+  }
+
+  // 统计聚合的原始数据；跨日/跨小时拆分在主进程完成。
+  listAllForStats(): SessionStatsRow[] {
+    const rows = this.db.prepare(`
+      SELECT game_id, local_date, started_at, ended_at, duration
+      FROM sessions
+    `).all() as any[]
+    return rows.map(toStatsRow)
+  }
+
+  listRangeForStats(fromDate: string, toDate: string): SessionStatsRow[] {
+    const rows = this.db.prepare(`
+      SELECT game_id, local_date, started_at, ended_at, duration
+      FROM sessions
+      WHERE local_date >= ? AND local_date <= ?
+    `).all(fromDate, toDate) as any[]
+    return rows.map(toStatsRow)
   }
 
   // 单个游戏覆盖导入

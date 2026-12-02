@@ -1,6 +1,15 @@
-import { SessionRepository } from "./session.repo";
+import { SessionRepository, type SessionStatsRow } from "./session.repo";
 import { RouteRepository } from "./route.repo";
 import { Session } from "@/shared/types";
+import type { PlaytimeDayRow, PlaytimeGlobals, PlaytimeHeatmapDay, PlaytimeRangeData } from "@/shared/types";
+import { formatLocalDate } from "@/shared/utils";
+import {
+  addDaysToDateString,
+  splitSessionByLocalDay,
+  splitSessionByHour,
+  weekdayIndex,
+  type SessionTimeFields
+} from "@/shared/utils/playtime";
 import { UserError } from '../utils/errors';
 
 
@@ -45,6 +54,98 @@ export class SessionService {
 
   getGameSessions(gameId: string) {
     return this.repo.getByGame(gameId);
+  }
+
+  // 全局统计：今日时长、连续天数、时段/星期分布、52 周热力图。
+  getPlaytimeGlobals(): PlaytimeGlobals {
+    const rows = this.repo.listAllForStats()
+    const secondsByDate = new Map<string, number>()
+    const hourSeconds = new Array<number>(24).fill(0)
+
+    for (const row of rows) {
+      const fields = statsRowToTimeFields(row)
+      for (const part of splitSessionByLocalDay(fields)) {
+        secondsByDate.set(part.date, (secondsByDate.get(part.date) ?? 0) + part.seconds)
+      }
+      for (const part of splitSessionByHour(fields)) {
+        hourSeconds[part.hour] += part.seconds
+      }
+    }
+
+    const weekdaySeconds = new Array<number>(7).fill(0)
+    for (const [date, seconds] of secondsByDate) {
+      weekdaySeconds[weekdayIndex(date)] += seconds
+    }
+
+    const today = new Date()
+    const todayKey = formatLocalDate(today)
+
+    // 热力图窗口：完整覆盖一年。从今天往前 52 周，再对齐到所在周的周一（约 53 列）。
+    const reference = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    reference.setDate(reference.getDate() - 52 * 7)
+    const windowStart = new Date(reference)
+    windowStart.setDate(windowStart.getDate() - ((windowStart.getDay() + 6) % 7))
+    const heatmapDays: PlaytimeHeatmapDay[] = []
+    for (const cursor = new Date(windowStart); ; cursor.setDate(cursor.getDate() + 1)) {
+      const key = formatLocalDate(cursor)
+      heatmapDays.push({ date: key, seconds: secondsByDate.get(key) ?? 0 })
+      if (key >= todayKey) break
+    }
+
+    // 连续天数：今天玩了从今天数，否则从昨天数。
+    let streakDays = 0
+    const streakCursor = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    if ((secondsByDate.get(formatLocalDate(streakCursor)) ?? 0) <= 0) {
+      streakCursor.setDate(streakCursor.getDate() - 1)
+    }
+    while ((secondsByDate.get(formatLocalDate(streakCursor)) ?? 0) > 0) {
+      streakDays += 1
+      streakCursor.setDate(streakCursor.getDate() - 1)
+    }
+
+    return {
+      todaySeconds: secondsByDate.get(todayKey) ?? 0,
+      streakDays,
+      hourSeconds,
+      weekdaySeconds,
+      heatmapDays
+    }
+  }
+
+  // 指定周期与上一周期的游玩数据；跨午夜会话在周期边界处按日拆分。
+  getPlaytimeRange(
+    startDate: string,
+    endDate: string,
+    previousStartDate: string,
+    previousEndDate: string
+  ): PlaytimeRangeData {
+    for (const value of [startDate, endDate, previousStartDate, previousEndDate]) {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        throw new UserError('Invalid date range')
+      }
+    }
+
+    const queryStart = previousStartDate < startDate ? previousStartDate : startDate
+    const queryEnd = previousEndDate > endDate ? previousEndDate : endDate
+    // 会话可能开始于范围前一天深夜，查询时向前多取一天。
+    const rows = this.repo.listRangeForStats(addDaysToDateString(queryStart, -1), queryEnd)
+
+    const buckets = new Map<string, PlaytimeDayRow>()
+    let previousSeconds = 0
+    for (const row of rows) {
+      for (const part of splitSessionByLocalDay(statsRowToTimeFields(row))) {
+        if (part.date >= startDate && part.date <= endDate) {
+          const key = `${part.date}|${row.gameId}`
+          const bucket = buckets.get(key)
+          if (bucket) bucket.seconds += part.seconds
+          else buckets.set(key, { date: part.date, gameId: row.gameId, seconds: part.seconds })
+        } else if (part.date >= previousStartDate && part.date <= previousEndDate) {
+          previousSeconds += part.seconds
+        }
+      }
+    }
+
+    return { days: [...buckets.values()], previousSeconds }
   }
 
   importSessions(gameId: string, sessions: Session[]) {
@@ -153,4 +254,14 @@ export class SessionService {
     }
   }
   
+}
+
+function statsRowToTimeFields(row: SessionStatsRow): SessionTimeFields {
+  return {
+    playDate: row.localDate,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt,
+    duration: row.duration,
+    routeId: null
+  }
 }

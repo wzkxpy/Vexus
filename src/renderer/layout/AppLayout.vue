@@ -2,8 +2,8 @@
 <template>
   <div class="app">
     <router-view v-slot="{ Component, route }">
-      <!-- 游戏库保活：返回时复用已有卡片 DOM 与滚动容器，避免封面重新加载。 -->
-      <KeepAlive :include="['LibraryPage']">
+      <!-- 游戏库与统计页保活：返回时复用已有 DOM 与滚动容器，保留页面内状态。 -->
+      <KeepAlive :include="['LibraryPage', 'DashboardPage']">
         <component
           :is="Component"
           :key="route.path"

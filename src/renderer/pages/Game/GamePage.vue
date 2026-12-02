@@ -194,8 +194,8 @@ const seriesSwitchItems = computed(() => {
 
 function switchSeriesGame(id: string) {
   if (id === game.value?.id) return
-  // 系列切换视为同一页面内换作品，不累积历史记录。
-  router.replace(`/game/${id}`)
+  // 系列切换视为同一页面内换作品，不累积历史记录；保留来源标记供返回使用。
+  router.replace({ path: `/game/${id}`, query: route.query })
 }
 const uiStore = useUIStore()
 const pageElement = ref<HTMLElement | null>(null)
@@ -244,9 +244,10 @@ const handlePageScroll = (event: Event) => {
   updateCompactContent()
 }
 
-// 返回固定回到游戏库，不回到系列内的上一部作品。
+// 返回来源页；从统计页进入时回到统计页，其余仍固定回到游戏库（不回到系列内的上一部作品）。
 const handleBack = () => {
-  router.replace('/library')
+  const from = typeof route.query.from === 'string' ? route.query.from : ''
+  router.replace(from === 'dashboard' ? '/dashboard' : '/library')
 }
 
 const settingsStore = useSettingsStore()
@@ -326,7 +327,6 @@ const menuItems = computed(() => [
   { label: '浏览本地文件', action: () => gameActions.browseFolder(game.value!) },
   { label: '划分主副标题', action: () => uiStore.activeModal = 'titleSplit' },
   { label: '编辑数据源 ID', action: () => uiStore.activeModal = 'external-ids' },
-  // { label: '更新游戏信息', action: () =>  gameActions.updateGameInfo(game.value!) },
   { label: '标记为 FD', action: () => gameActions.toggleFanDisc(game.value!), checked: game.value?.isFanDisc },
   { label: '标记 NSFW', action: () => gameActions.toggleNSFW(game.value!), checked: game.value?.settings?.nsfw },
   { label: '启用 Magpie', action: () => gameActions.toggleMagpie(game.value!), checked: game.value?.settings?.magpie },

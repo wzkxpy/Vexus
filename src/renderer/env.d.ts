@@ -12,6 +12,8 @@ import type {
   GameCandidate,
   GameMetadataSection,
   NewGame,
+  PlaytimeGlobals,
+  PlaytimeRangeData,
   ProviderSectionResult,
   ProviderSource,
   Route,
@@ -51,6 +53,13 @@ declare global {
       updateSession: (session: Session) => Promise<void>
       importSessions: (gameId: string, text: string) => Promise<void>
       assignTagToRoute: (gameId: string, tag: string, routeId: string) => Promise<void>
+      getPlaytimeGlobals: () => Promise<PlaytimeGlobals>
+      getPlaytimeRange: (
+        startDate: string,
+        endDate: string,
+        previousStartDate: string,
+        previousEndDate: string
+      ) => Promise<PlaytimeRangeData>
       getGameRouteTree: (gameId: string) => Promise<{ routes: Route[]; tree: RouteTree }>
       saveGameRouteTree: (gameId: string, routes: Route[], tree: RouteTree, resetLockIds?: string[]) =>
         Promise<{ routes: Route[]; tree: RouteTree }>
