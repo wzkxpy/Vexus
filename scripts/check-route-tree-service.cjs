@@ -8,6 +8,16 @@ const { buildSync } = require('esbuild')
 const Database = require('better-sqlite3')
 
 const root = path.resolve(__dirname, '..')
+// routeTree 经 logger 导入 electron；打包进 fixture 的 electron/index.js 会在
+// fixture 所在目录找 path.txt 而抛错，用 stub 替代。
+const stubRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vexus-route-tree-electron-'))
+const electronStub = path.join(stubRoot, 'electron.cjs')
+fs.writeFileSync(electronStub, `
+exports.app = {
+  isPackaged: false,
+  getPath: () => ${JSON.stringify(stubRoot)}
+}
+`)
 const compiled = buildSync({
   stdin: {
     contents: `export { RouteRepository } from './src/main/database/route.repo';
@@ -19,7 +29,8 @@ const compiled = buildSync({
     resolveDir: root
   },
   bundle: true, platform: 'node', format: 'cjs', write: false,
-  external: ['better-sqlite3'], tsconfig: path.join(root, 'tsconfig.json')
+  external: ['better-sqlite3'], alias: { electron: electronStub },
+  tsconfig: path.join(root, 'tsconfig.json')
 }).outputFiles[0].text
 const fixture = new Module(path.join(root, 'route-tree-service-fixture.cjs'), module)
 fixture.paths = module.paths
@@ -123,4 +134,5 @@ try {
 } finally {
   db.close()
   fs.rmSync(base, { recursive: true, force: true })
+  fs.rmSync(stubRoot, { recursive: true, force: true })
 }

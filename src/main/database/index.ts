@@ -1,10 +1,34 @@
 // src/main/database/index.ts
 import type { Database } from 'better-sqlite3'
 
+// schema 版本号记录在 PRAGMA user_version；结构变更时在 MIGRATIONS 末尾追加新步骤，
+// 不要修改已发布步骤的定义。
+const SCHEMA_VERSION = 1
+
+type Migration = { version: number; up: (db: Database) => void }
+
+const MIGRATIONS: Migration[] = [
+  { version: 1, up: applySchema }
+]
 
 export function initDatabase(db: Database) {
   db.pragma('foreign_keys = ON');
 
+  const version = db.pragma('user_version', { simple: true }) as number
+  if (version > SCHEMA_VERSION) {
+    throw new Error(`数据库结构版本 ${version} 高于当前应用支持的 ${SCHEMA_VERSION}，请升级 Vexus 后再打开。`)
+  }
+
+  for (const migration of MIGRATIONS) {
+    if (migration.version <= version) continue
+    db.transaction(() => {
+      migration.up(db)
+      db.pragma(`user_version = ${migration.version}`)
+    })()
+  }
+}
+
+function applySchema(db: Database) {
   // 初始化 game 表
   db.exec(`
     CREATE TABLE IF NOT EXISTS games (
