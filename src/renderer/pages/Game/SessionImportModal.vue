@@ -83,7 +83,7 @@ const errorMessage = (reason: unknown) => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(15, 23, 42, .62);
+  background: var(--theme-scrim);
 }
 
 .import-modal {
@@ -92,8 +92,8 @@ const errorMessage = (reason: unknown) => {
   overflow-y: auto;
   padding: 24px;
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .3);
+  background: var(--theme-surface);
+  box-shadow: 0 24px 60px var(--theme-shadow-strong);
 }
 
 .header,
@@ -110,7 +110,7 @@ const errorMessage = (reason: unknown) => {
 }
 
 .header b { font-size: 18px; }
-.header p { margin: 6px 0 0; color: #64748b; font-size: 13px; }
+.header p { margin: 6px 0 0; color: var(--theme-text-secondary); font-size: 13px; }
 
 textarea {
   box-sizing: border-box;
@@ -118,18 +118,18 @@ textarea {
   min-height: 220px;
   resize: vertical;
   padding: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--theme-border-strong);
   border-radius: 8px;
   font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, .14);
+  border-color: var(--theme-focus);
+  box-shadow: 0 0 0 2px var(--theme-focus-ring);
 }
 
-.error { color: #b91c1c; font-size: 13px; }
+.error { color: var(--theme-danger); font-size: 13px; }
 .footer { justify-content: flex-end; margin-top: 20px; }
 
 button {
@@ -137,10 +137,10 @@ button {
   border-radius: 7px;
   padding: 7px 13px;
   cursor: pointer;
-  background: #e5e7eb;
+  background: var(--theme-surface-muted);
 }
 
-button:hover:not(:disabled) { background: #d1d5db; }
+button:hover:not(:disabled) { background: var(--theme-border-strong); }
 button:disabled { cursor: not-allowed; opacity: .5; }
 .icon-btn {
   display: flex;
@@ -150,8 +150,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   height: 32px;
   padding: 0;
 }
-.danger { color: #fff; background: #dc2626; }
-.danger:hover:not(:disabled) { background: #b91c1c; }
+.danger { color: var(--theme-on-action); background: var(--theme-danger-action); }
+.danger:hover:not(:disabled) { background: var(--theme-danger-hover); }
 
 @media (max-width: 640px) {
   .import-overlay { padding: 12px; }

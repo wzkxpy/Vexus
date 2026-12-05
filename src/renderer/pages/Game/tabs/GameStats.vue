@@ -25,6 +25,7 @@
 
 
 <script setup lang="ts">
+import { useChartTheme } from '@/renderer/composables/useChartTheme'
 import { computed, watch } from 'vue'
 import { Bar } from 'vue-chartjs'
 import {
@@ -89,6 +90,8 @@ const dailyPlaytime = computed(() => {
   return minutesByDate
 })
 
+const chartTheme = useChartTheme()
+
 const chartData = computed<ChartData<'bar'>>(() => {
   const routeIds = new Set(gameRoutes.value.map(item => item.id))
   const dates = new Set<string>()
@@ -126,10 +129,10 @@ const chartData = computed<ChartData<'bar'>>(() => {
     }))
 
   if (unassigned.size > 0) {
+    // 未归属时长计入堆叠柱和悬停提示，无标签的数据集不进入图例。
     datasets.push({
-      label: '未归属',
       data: labels.map(date => Math.round((unassigned.get(date) ?? 0) / 60)),
-      backgroundColor: '#b0b9c8',
+      backgroundColor: chartTheme.value.label,
       stack: 'playtime',
       maxBarThickness: 34
     })
@@ -138,7 +141,7 @@ const chartData = computed<ChartData<'bar'>>(() => {
   return { labels, datasets }
 })
 
-const chartOptions: ChartOptions<'bar'> = {
+const chartOptions = computed<ChartOptions<'bar'>>(() => ({
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
@@ -148,8 +151,10 @@ const chartOptions: ChartOptions<'bar'> = {
       labels: {
         boxWidth: 10,
         boxHeight: 10,
-        color: '#8d96a6',
-        font: { size: 10 }
+        color: chartTheme.value.label,
+        font: { size: 10 },
+        filter: (item, data) => item.datasetIndex !== undefined
+          && data.datasets[item.datasetIndex]?.label !== undefined
       }
     },
     tooltip: {
@@ -157,7 +162,10 @@ const chartOptions: ChartOptions<'bar'> = {
       intersect: false,
       filter: item => (item.parsed.y ?? 0) > 0,
       callbacks: {
-        label: item => `${item.dataset.label ?? ''}: ${item.parsed.y} 分钟`
+        label(item) {
+          const duration = `${item.parsed.y} 分钟`
+          return item.dataset.label ? `${item.dataset.label}: ${duration}` : duration
+        }
       }
     }
   },
@@ -168,7 +176,7 @@ const chartOptions: ChartOptions<'bar'> = {
       // 横轴只展示月-日，悬停提示仍保留完整日期；
       // category 轴的 tickValue 是索引，需经 getLabelForValue 还原为日期标签
       ticks: {
-        color: '#8d96a6',
+        color: chartTheme.value.label,
         font: { size: 10 },
         callback: function (value) {
           return String(this.getLabelForValue(Number(value))).replace(/^\d{4}-/, '')
@@ -179,13 +187,12 @@ const chartOptions: ChartOptions<'bar'> = {
     y: {
       stacked: true,
       beginAtZero: true,
-      grid: { color: '#edf0f4' },
-      ticks: { color: '#8d96a6', font: { size: 10 } },
+      grid: { color: chartTheme.value.grid },
+      ticks: { color: chartTheme.value.label, font: { size: 10 } },
       border: { display: false }
     }
   }
-}
-
+}))
 
 const totalPlaytime = computed(() =>
   sessions.value.reduce((sum, s) => sum + s.duration / 60, 0)
@@ -206,10 +213,10 @@ const avgDaily = computed(() => {
 <style scoped>
 .stats {
   padding: 20px;
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--theme-border);
   border-radius: 14px;
-  background: rgba(255,255,255,.86);
-  box-shadow: 0 7px 25px rgba(50,61,86,.04);
+  background: var(--theme-surface-glass);
+  box-shadow: 0 7px 25px var(--theme-shadow);
 }
 .stats-header {
   display: flex;
@@ -217,22 +224,22 @@ const avgDaily = computed(() => {
   align-items: center;
   margin-bottom: 18px;
 }
-.stats-header h3 { margin: 0; color: #444e60; font-size: 14px; font-weight: 600; }
+.stats-header h3 { margin: 0; color: var(--theme-text); font-size: 14px; font-weight: 600; }
 .session-btn {
   padding: 6px 10px;
-  border: 1px solid #dce4f5;
+  border: 1px solid var(--theme-accent-border);
   border-radius: 7px;
-  background: #edf2fc;
-  color: #5474bd;
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent);
   font-size: 12px;
   cursor: pointer;
 }
-.session-btn:hover { background: #e4ecfb; }
-.chart-panel { height: 260px; padding: 12px 10px 5px; border: 1px solid #edf0f4; border-radius: 11px; background: #fafbfc; }
+.session-btn:hover { background: var(--theme-accent-soft); }
+.chart-panel { height: 260px; padding: 12px 10px 5px; border: 1px solid var(--theme-divider); border-radius: 11px; background: var(--theme-field); }
 .summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-top: 14px; }
-.summary > div { padding: 13px; border: 1px solid #edf0f4; border-radius: 10px; background: #fafbfc; }
-.summary span { display: block; margin-bottom: 7px; color: #9099a9; font-size: 12px; }
-.summary strong { color: #3d485b; font-size: 20px; font-weight: 600; }
-.summary small { margin-left: 4px; color: #9aa2b0; font-size: 11px; }
+.summary > div { padding: 13px; border: 1px solid var(--theme-divider); border-radius: 10px; background: var(--theme-field); }
+.summary span { display: block; margin-bottom: 7px; color: var(--theme-text-muted); font-size: 12px; }
+.summary strong { color: var(--theme-text); font-size: 20px; font-weight: 600; }
+.summary small { margin-left: 4px; color: var(--theme-text-muted); font-size: 11px; }
 @media (max-width: 680px) { .summary { grid-template-columns: repeat(2,1fr); } }
 </style>

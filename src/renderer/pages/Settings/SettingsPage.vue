@@ -26,13 +26,10 @@
                     @change="save('autoLaunch')"><span /></label>
               </SettingRow>
               <SettingRow title="界面主题">
-                <div class="segmented">
-                  <button v-for="item in themeOptions" :key="item.value" type="button"
-                    :class="{ active: form.theme === item.value }" :aria-pressed="form.theme === item.value"
-                    @click="setValue('theme', item.value)">
-                    <component :is="item.icon" :size="14" />{{ item.label }}
-                  </button>
-                </div>
+                <select class="theme-select" v-model="form.theme" aria-label="界面主题"
+                  :disabled="savingTheme" @change="saveTheme">
+                  <option v-for="theme in APP_THEMES" :key="theme" :value="theme">{{ themeLabels[theme] }}</option>
+                </select>
               </SettingRow>
               <SettingRow title="日志">
                 <button class="file-btn" type="button" :disabled="openingLogs" @click="openLogsFolder">
@@ -40,6 +37,7 @@
                 </button>
               </SettingRow>
             </div>
+            <p v-if="themeError" class="status-error" role="alert">{{ themeError }}</p>
             <p v-if="logsError" class="status-error" role="alert">{{ logsError }}</p>
           </section>
 
@@ -173,8 +171,8 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, toRaw } from 'vue'
-import { Download, ExternalLink, Eye, EyeOff, FileText, FolderOpen, Gamepad2, Monitor, Moon, Sun } from '@lucide/vue'
-import type { AppInfo, Settings } from '@/shared/types'
+import { Download, ExternalLink, Eye, EyeOff, FileText, FolderOpen, Gamepad2 } from '@lucide/vue'
+import { APP_THEMES, DEFAULT_THEME, type AppInfo, type AppTheme, type Settings } from '@/shared/types'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 
 // 页面内复用的“标题 + 控件”设置行。
@@ -189,19 +187,20 @@ const sections = [
   { id: 'tools', label: '外部工具' },
   { id: 'about', label: '关于' }
 ]
-const themeOptions = [
-  { label: '浅色', value: 'light', icon: Sun },
-  { label: '深色', value: 'dark', icon: Moon },
-  { label: '跟随系统', value: 'system', icon: Monitor }
-] as const
+const themeLabels: Record<AppTheme, string> = {
+  parchment: '羊皮纸',
+  sage: '雾松绿',
+  dark: '深色'
+}
 
 const settingsStore = useSettingsStore()
 
 // 与主进程 Settings 保持相同结构；默认值仅用于加载期间兜底。
-const form = reactive<Settings>({ autoLaunch: false, theme: 'system', gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', librarySeriesMode: false, ignoreShortSessionSeconds: 0 })
+const form = reactive<Settings>({ autoLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', librarySeriesMode: false, ignoreShortSessionSeconds: 0 })
 const loading = ref(true), showToken = ref(false), activeSection = ref('general')
 const aliasError = ref(''), openingFile = ref(false)
 const openingLogs = ref(false), logsError = ref('')
+const savingTheme = ref(false), themeError = ref('')
 const exporting = ref(false), backupPercent = ref<number | null>(null)
 const backupMessage = ref(''), backupError = ref('')
 const appInfo = ref<AppInfo | null>(null)
@@ -310,6 +309,21 @@ async function save(key: keyof Settings) {
   }
 }
 function setValue<K extends keyof Settings>(key: K, value: Settings[K]) { form[key] = value; save(key) }
+async function saveTheme() {
+  if (savingTheme.value) return
+  savingTheme.value = true
+  themeError.value = ''
+  try {
+    // 若首次读取失败，重试读取后再保存，让全局设置缓存能应用新主题。
+    await settingsStore.load()
+    await settingsStore.save('theme', form.theme)
+  } catch {
+    form.theme = settingsStore.theme
+    themeError.value = '主题保存失败，请重试。'
+  } finally {
+    savingTheme.value = false
+  }
+}
 // 阈值以秒保存，0 为关闭；失焦时取整并夹取到合法范围，空值或非法输入回退为已保存值。
 function saveIgnoreThreshold() {
   const current = form.ignoreShortSessionSeconds
@@ -388,20 +402,20 @@ function captureHotkey(event: KeyboardEvent) {
 
 <style scoped>
 .settings-page {
-  --accent: #3156b4;
-  --accent-soft: #edf2fc;
+  --accent: var(--theme-accent);
+  --accent-soft: var(--theme-accent-soft);
   --page-inset: clamp(20px, 4vw, 32px);
-  --card-border: #e7eaf1;
-  --divider: #eef0f5;
-  --text-primary: #26324b;
-  --text-label: #2b3648;
-  --text-muted: #8a94a7;
+  --card-border: var(--theme-border);
+  --divider: var(--theme-divider);
+  --text-primary: var(--theme-text);
+  --text-label: var(--theme-text);
+  --text-muted: var(--theme-text-muted);
   display: flex;
   flex-direction: column;
   height: 100%;
   padding-top: 52px;
   overflow: hidden;
-  background: #f5f6fa;
+  background: var(--theme-page);
   color: var(--text-primary);
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
   font-size: 14px;
@@ -418,7 +432,7 @@ function captureHotkey(event: KeyboardEvent) {
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 select { cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #94abe4; outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .settings-body {
   display: flex;
   flex: 1;
@@ -434,14 +448,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   flex-shrink: 0;
   gap: 30px;
   padding-top: 10px;
-  border-bottom: 1px solid #e1e6ef;
+  border-bottom: 1px solid var(--theme-border);
 }
 .settings-tabs button {
   position: relative;
   padding: 10px 0 13px;
   border: 0;
   background: transparent;
-  color: #8b95a7;
+  color: var(--theme-text-muted);
   font-size: 14px;
   white-space: nowrap;
   transition: color .15s;
@@ -467,17 +481,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   overflow-y: auto;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: #cbd2df transparent;
+  scrollbar-color: var(--theme-border-strong) transparent;
 }
 .settings-content::-webkit-scrollbar { width: 6px; }
-.settings-content::-webkit-scrollbar-thumb { background: #cbd2df; border-radius: 999px; }
+.settings-content::-webkit-scrollbar-thumb { background: var(--theme-border-strong); border-radius: 999px; }
 .section-title { margin: 0 0 10px 2px; color: var(--text-label); font-size: 14px; font-weight: 600; line-height: 1.4; }
 .setting-card {
   overflow: hidden;
   border: 1px solid var(--card-border);
   border-radius: 16px;
-  background: white;
-  box-shadow: 0 12px 30px #273e630f;
+  background: var(--theme-surface);
+  box-shadow: 0 12px 30px var(--theme-shadow);
 }
 .setting-row {
   display: flex;
@@ -496,64 +510,65 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 :deep(.stacked .setting-control) { display: block; width: 100%; margin-top: 10px; }
 .switch { position: relative; display: block; flex-shrink: 0; width: 38px; height: 22px; }
 .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.switch span { position: absolute; inset: 0; border-radius: 999px; background: #cfd6e2; cursor: pointer; transition: background .18s; }
-.switch span::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #26354c26; transition: transform .18s; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--theme-border-strong); cursor: pointer; transition: background .18s; }
+.switch span::before { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--theme-surface); box-shadow: 0 1px 3px var(--theme-shadow); transition: transform .18s; }
 .switch input:checked + span { background: var(--accent); }
 .switch input:checked + span::before { transform: translateX(16px); }
-.switch input:focus-visible + span { outline: 2px solid #94abe4; outline-offset: 2px; }
+.switch input:focus-visible + span { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .seconds-field { display: flex; align-items: center; gap: 8px; }
 .seconds-field input { width: 110px; text-align: right; }
 .seconds-field span { color: var(--text-muted); font-size: 13px; }
-.segmented { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #f1f3f8; }
-.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #67748a; font-size: 13px; white-space: nowrap; }
-.segmented button:hover { color: #4c6287; }
-.segmented button.active { background: white; color: var(--accent); font-weight: 600; box-shadow: 0 1px 4px #273e631f; }
+.segmented { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--theme-surface-muted); }
+.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--theme-text-secondary); font-size: 13px; white-space: nowrap; }
+.segmented button:hover { color: var(--theme-text-secondary); }
+.segmented button.active { background: var(--theme-surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 4px var(--theme-shadow); }
 .settings-page input:not([type=checkbox]), .settings-page select {
   min-width: 0;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid #d7deeb;
+  border: 1px solid var(--theme-border-strong);
   border-radius: 10px;
-  background: #fbfcfe;
+  background: var(--theme-field);
   color: var(--text-primary);
   font-size: 14px;
   transition: border-color .15s, box-shadow .15s, background .15s;
 }
-.settings-page input:not([type=checkbox]):focus, .settings-page select:focus { border-color: #8099d8; background: white; outline: none; box-shadow: 0 0 0 3px #e8eefb; }
-.settings-page input:disabled, .settings-page select:disabled { border-color: #e3e7ef; background: #f1f3f7; color: #9aa4b5; cursor: not-allowed; }
+.settings-page input:not([type=checkbox]):focus, .settings-page select:focus { border-color: var(--theme-focus); background: var(--theme-surface); outline: none; box-shadow: 0 0 0 3px var(--theme-focus-ring); }
+.settings-page input:disabled, .settings-page select:disabled { border-color: var(--theme-border); background: var(--theme-surface-muted); color: var(--theme-text-muted); cursor: not-allowed; }
+.theme-select { width: 9rem; max-width: 100%; }
 .token-field { position: relative; width: 360px; max-width: 100%; }
 .token-field input { width: 100%; padding-right: 44px !important; }
-.token-field button { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #7c8aa1; }
+.token-field button { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--theme-text-muted); }
 .token-field button:hover { background: var(--accent-soft); color: var(--accent); }
-.proxy-grid { display: grid; grid-template-columns: 108px minmax(0, 1fr) 96px; gap: 12px; margin: 2px 20px 18px; padding: 14px; border: 1px solid #e9edf4; border-radius: 12px; background: #f8f9fc; }
-.proxy-grid label { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #5f6c80; font-size: 12px; }
-.proxy-grid input, .proxy-grid select { width: 100%; background: white !important; }
-.proxy-grid.disabled input, .proxy-grid.disabled select { background: #f1f3f7 !important; }
-.file-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 96px; height: 36px; padding: 0 13px; border: 1px solid #dbe2ee; border-radius: 10px; background: white; color: #354966; font-size: 13px; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s, border-color .15s; }
-.file-btn:hover:not(:disabled) { border-color: #c8d4e9; background: #f5f8fd; color: var(--accent); }
+.proxy-grid { display: grid; grid-template-columns: 108px minmax(0, 1fr) 96px; gap: 12px; margin: 2px 20px 18px; padding: 14px; border: 1px solid var(--theme-divider); border-radius: 12px; background: var(--theme-field); }
+.proxy-grid label { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: var(--theme-text-secondary); font-size: 12px; }
+.proxy-grid input, .proxy-grid select { width: 100%; background: var(--theme-surface) !important; }
+.proxy-grid.disabled input, .proxy-grid.disabled select { background: var(--theme-surface-muted) !important; }
+.file-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 96px; height: 36px; padding: 0 13px; border: 1px solid var(--theme-border); border-radius: 10px; background: var(--theme-surface); color: var(--theme-text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; transition: color .15s, background .15s, border-color .15s; }
+.file-btn:hover:not(:disabled) { border-color: var(--theme-border-strong); background: var(--theme-accent-soft); color: var(--accent); }
 .file-btn:disabled { opacity: .55; cursor: default; }
-.file-btn svg { color: #7c8aa1; transition: color .15s; }
+.file-btn svg { color: var(--theme-text-muted); transition: color .15s; }
 .file-btn:hover:not(:disabled) svg { color: inherit; }
 .path-picker { display: flex; gap: 8px; width: 420px; max-width: 100%; }
 .path-picker input { flex: 1; min-width: 0; }
-.path-picker-btn { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border: 1px solid #d7deeb; border-radius: 10px; background: #fbfcfe; color: #7c8aa1; transition: color .15s, background .15s, border-color .15s; }
-.path-picker-btn:hover { border-color: #c8d4e9; background: #f5f8fd; color: var(--accent); }
-.hotkey-btn { width: 150px; max-width: 100%; height: 40px; padding: 0 12px; border: 1px solid #d7deeb; border-radius: 10px; background: #fbfcfe; color: var(--text-primary); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; transition: color .15s, background .15s, border-color .15s, box-shadow .15s; }
-.hotkey-btn:hover { border-color: #c8d4e9; background: #f5f8fd; }
+.path-picker-btn { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; border: 1px solid var(--theme-border-strong); border-radius: 10px; background: var(--theme-field); color: var(--theme-text-muted); transition: color .15s, background .15s, border-color .15s; }
+.path-picker-btn:hover { border-color: var(--theme-border-strong); background: var(--theme-accent-soft); color: var(--accent); }
+.hotkey-btn { width: 150px; max-width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--theme-border-strong); border-radius: 10px; background: var(--theme-field); color: var(--text-primary); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; transition: color .15s, background .15s, border-color .15s, box-shadow .15s; }
+.hotkey-btn:hover { border-color: var(--theme-border-strong); background: var(--theme-accent-soft); }
 .hotkey-btn.empty { color: var(--text-muted); }
-.hotkey-btn.recording { border-color: #8099d8; background: white; color: var(--accent); box-shadow: 0 0 0 3px #e8eefb; }
+.hotkey-btn.recording { border-color: var(--theme-focus); background: var(--theme-surface); color: var(--accent); box-shadow: 0 0 0 3px var(--theme-focus-ring); }
 .about-hero { display: flex; align-items: center; gap: 14px; padding: 18px 20px; }
-.about-mark { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: #e9dcc3; color: #2b2b30; }
+.about-mark { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: var(--theme-accent-soft); color: var(--theme-text); }
 .about-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.about-meta strong { color: #26324b; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.about-meta strong { color: var(--theme-text); font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
 .about-meta span { color: var(--text-muted); font-size: 12px; }
 .repo-link { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--text-primary); font-size: 14px; line-height: 1.6; text-align: right; overflow-wrap: anywhere; }
 .repo-link:hover { text-decoration: underline; }
 .repo-link svg { flex-shrink: 0; opacity: .75; }
-.status-error { margin: 10px 2px 0; color: #c84d5a; font-size: 13px; }
-.status-success { margin: 10px 2px 0; color: #3f6b4f; font-size: 13px; word-break: break-all; }
-.loading-card { display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px; padding-bottom: 80px; color: #7b879a; font-size: 14px; }
-.loading-card .spinner { width: 16px; height: 16px; border: 2px solid #dbe2f0; border-top-color: #6289e5; border-radius: 50%; }
+.status-error { margin: 10px 2px 0; color: var(--theme-danger); font-size: 13px; }
+.status-success { margin: 10px 2px 0; color: var(--theme-success); font-size: 13px; word-break: break-all; }
+.loading-card { display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px; padding-bottom: 80px; color: var(--theme-text-muted); font-size: 14px; }
+.loading-card .spinner { width: 16px; height: 16px; border: 2px solid var(--theme-border); border-top-color: var(--theme-focus); border-radius: 50%; }
 .spinner { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {

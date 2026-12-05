@@ -1,6 +1,6 @@
 // src/main/settings.ts
 import Store from 'electron-store'
-import type { Settings } from '@/shared/types'
+import { DEFAULT_THEME, isAppTheme, type Settings } from '@/shared/types'
 import { ProxyAgent } from 'undici'
 
 export type { Settings } from '@/shared/types'
@@ -9,7 +9,7 @@ export type { Settings } from '@/shared/types'
 const store = new Store<Settings>({
   defaults: {
     autoLaunch: false,
-    theme: 'system',
+    theme: DEFAULT_THEME,
     gameTitle: 'Local',
     playtimeFormat: 'detail',
     bangumiToken: '',
@@ -28,6 +28,9 @@ const store = new Store<Settings>({
     ignoreShortSessionSeconds: 0
   }
 })
+
+// 将旧版浅色、跟随系统及未知值统一迁移为默认主题，保留已选深色。
+if (!isAppTheme(store.get('theme'))) store.set('theme', DEFAULT_THEME)
 
 export function getSettings(): Settings {
   return store.store

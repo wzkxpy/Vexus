@@ -19,28 +19,94 @@ body {
   height: 100%;
 }
 
+/* 页面、原生表单和传送到 body 的弹窗共用文档根节点上的主题。 */
 :root {
-  /* ===== 主色系 ===== */
-  --color-primary: #5b8cff;
-  --color-primary-hover: #739cff;
-  --color-primary-active: #4a78e0;
+  color-scheme: light;
+  --theme-page: #f4eee3;
+  --theme-surface: #fffaf0;
+  --theme-field: #fffcf6;
+  --theme-surface-muted: #ede4d4;
+  --theme-text: #342b21;
+  --theme-text-secondary: #534638;
+  --theme-text-muted: #6e5e4c;
+  --theme-border: #e1d3be;
+  --theme-border-strong: #a99376;
+  --theme-accent: #75502e;
+  --theme-action: #795331;
+  --theme-action-hover: #634025;
+  --theme-accent-soft: #eee0cb;
+  --theme-focus: #936232;
+  --theme-success: #376244;
+  --theme-warning: #785222;
+  --theme-danger: #9c3d3f;
+  --theme-note: #745472;
+  --theme-shadow: #49301a17;
+  --theme-shadow-strong: #3d281c3d;
+  --theme-highlight: #ffffff9c;
 
-  /* ===== 背景 ===== */
-  --color-bg-app: #1e1e1e;
-  --color-bg-sidebar: #111111;
-  --color-bg-titlebar: #161616;
-  --color-bg-content: #1e1e1e;
+  --theme-on-action: #fff;
+  --theme-danger-action: #a43d43;
+  --theme-danger-hover: #863038;
+  --theme-success-action: #326449;
+  --theme-divider: color-mix(in srgb, var(--theme-border) 65%, var(--theme-surface));
+  --theme-accent-border: color-mix(in srgb, var(--theme-accent) 33%, var(--theme-surface));
+  --theme-focus-ring: color-mix(in srgb, var(--theme-focus) 24%, transparent);
+  --theme-accent-shadow: color-mix(in srgb, var(--theme-action) 26%, transparent);
+  --theme-success-soft: color-mix(in srgb, var(--theme-success) 14%, var(--theme-surface));
+  --theme-warning-soft: color-mix(in srgb, var(--theme-warning) 12%, var(--theme-surface));
+  --theme-warning-border: color-mix(in srgb, var(--theme-warning) 32%, var(--theme-surface));
+  --theme-danger-soft: color-mix(in srgb, var(--theme-danger) 13%, var(--theme-surface));
+  --theme-danger-border: color-mix(in srgb, var(--theme-danger) 32%, var(--theme-surface));
+  --theme-surface-glass: color-mix(in srgb, var(--theme-surface) 94%, transparent);
+  --theme-page-glass: color-mix(in srgb, var(--theme-page) 96%, transparent);
+  --theme-scrim: #1613118c;
+}
 
-  /* ===== 文本 ===== */
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #b3b3b3;
-  --color-text-disabled: #666666;
+:root[data-theme="sage"] {
+  --theme-page: #eaf0eb;
+  --theme-surface: #f6faf5;
+  --theme-field: #fbfdf9;
+  --theme-surface-muted: #dce8de;
+  --theme-text: #23382d;
+  --theme-text-secondary: #3f574a;
+  --theme-text-muted: #536b5d;
+  --theme-border: #ccdacf;
+  --theme-border-strong: #8ba394;
+  --theme-accent: #2c6457;
+  --theme-action: #326658;
+  --theme-action-hover: #254f43;
+  --theme-accent-soft: #d6e8df;
+  --theme-focus: #367968;
+  --theme-shadow: #253d3119;
+  --theme-shadow-strong: #21372e40;
+}
 
-  /* ===== 边框 / 分割线 ===== */
-  --color-border: #2a2a2a;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --theme-page: #171a21;
+  --theme-surface: #222631;
+  --theme-field: #1c2029;
+  --theme-surface-muted: #2a303e;
+  --theme-text: #edeef6;
+  --theme-text-secondary: #c1c7d8;
+  --theme-text-muted: #a1acc2;
+  --theme-border: #343d4f;
+  --theme-border-strong: #69758c;
+  --theme-accent: #b6c6ff;
+  --theme-action: #4f60a5;
+  --theme-action-hover: #40508e;
+  --theme-accent-soft: #303957;
+  --theme-focus: #a6bafd;
+  --theme-success: #8ad0a9;
+  --theme-warning: #e4bc80;
+  --theme-danger: #f4a1a6;
+  --theme-note: #d4aedf;
+  --theme-shadow: #080a113f;
+  --theme-shadow-strong: #06070db3;
+  --theme-highlight: #ffffff16;
+}
 
-  /* ===== 状态色 ===== */
-  --color-success: #4caf50;
-  --color-warning: #ff9800;
-  --color-error: #f44336;
+body {
+  background: var(--theme-page);
+  color: var(--theme-text);
 }

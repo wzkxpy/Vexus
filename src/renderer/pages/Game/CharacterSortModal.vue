@@ -215,7 +215,7 @@ const saveCharacters = async () => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(27, 34, 48, 0.58);
+  background: var(--theme-scrim);
 }
 
 .modal {
@@ -224,11 +224,11 @@ const saveCharacters = async () => {
   width: min(680px, 100%);
   max-height: min(760px, calc(100vh - 48px));
   padding: 22px;
-  border: 1px solid #e1e5ed;
+  border: 1px solid var(--theme-border);
   border-radius: 15px;
-  color: #354052;
-  background: #fff;
-  box-shadow: 0 24px 70px rgba(27, 37, 57, 0.25);
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  box-shadow: 0 24px 70px var(--theme-shadow-strong);
 }
 
 .modal-header {
@@ -238,7 +238,7 @@ const saveCharacters = async () => {
 }
 
 .modal-header h3 { margin: 0; font-size: 18px; }
-.modal-header p { margin: 7px 0 0; color: #8a94a5; font-size: 13px; }
+.modal-header p { margin: 7px 0 0; color: var(--theme-text-muted); font-size: 13px; }
 
 .close-btn {
   display: flex;
@@ -248,8 +248,8 @@ const saveCharacters = async () => {
   height: 30px;
   border: 0;
   border-radius: 7px;
-  color: #7b8698;
-  background: #f2f4f7;
+  color: var(--theme-text-muted);
+  background: var(--theme-surface-muted);
   cursor: pointer;
 }
 
@@ -266,15 +266,15 @@ const saveCharacters = async () => {
   margin-bottom: 8px;
   padding: 8px 10px;
   gap: 11px;
-  border: 1px solid #e7eaf0;
+  border: 1px solid var(--theme-border);
   border-radius: 10px;
-  background: #fafbfc;
+  background: var(--theme-field);
   transition: border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
 }
 
 .character-item.dragging { opacity: 0.42; }
-.character-item.drag-over { border-color: #7697e4; transform: translateY(2px); }
-.drag-handle { display: flex; align-items: center; color: #a5adba; cursor: grab; }
+.character-item.drag-over { border-color: var(--theme-focus); transform: translateY(2px); }
+.drag-handle { display: flex; align-items: center; color: var(--theme-text-muted); cursor: grab; }
 
 .avatar {
   flex: 0 0 auto;
@@ -286,7 +286,7 @@ const saveCharacters = async () => {
 
 .character-info { flex: 1; min-width: 0; }
 .character-name { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.voice-actor { overflow: hidden; margin-top: 3px; color: #929baa; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.voice-actor { overflow: hidden; margin-top: 3px; color: var(--theme-text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 
 .move-actions { display: flex; gap: 4px; }
 .move-actions button {
@@ -296,13 +296,13 @@ const saveCharacters = async () => {
   width: 29px;
   height: 29px;
   padding: 0;
-  border: 1px solid #dfe4ed;
+  border: 1px solid var(--theme-border);
   border-radius: 6px;
-  color: #60708a;
-  background: #fff;
+  color: var(--theme-text-secondary);
+  background: var(--theme-surface);
   cursor: pointer;
 }
-.move-actions button:hover:not(:disabled) { color: #456bc3; border-color: #bdcbed; background: #f2f6fd; }
+.move-actions button:hover:not(:disabled) { color: var(--theme-accent); border-color: var(--theme-border-strong); background: var(--theme-accent-soft); }
 .move-actions button:disabled { opacity: 0.35; cursor: default; }
 
 .delete-btn {
@@ -314,27 +314,27 @@ const saveCharacters = async () => {
   padding: 0;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: #a3acbb;
+  color: var(--theme-text-muted);
   background: transparent;
   cursor: pointer;
 }
-.delete-btn:hover { color: #c84d5a; border-color: #f0ccd0; background: #fdf0f1; }
+.delete-btn:hover { color: var(--theme-danger); border-color: var(--theme-danger-border); background: var(--theme-danger-soft); }
 
-.empty-list { margin: 0; padding: 26px 0; color: #98a1b1; font-size: 13px; text-align: center; }
+.empty-list { margin: 0; padding: 26px 0; color: var(--theme-text-muted); font-size: 13px; text-align: center; }
 
-.error-message { margin: 10px 0 0; color: #c84d5a; font-size: 13px; }
+.error-message { margin: 10px 0 0; color: var(--theme-danger); font-size: 13px; }
 .modal-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 18px; gap: 9px; }
 .update-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .action-buttons { display: flex; gap: 9px; margin-left: auto; }
 .modal-actions button { min-width: 82px; padding: 8px 15px; border-radius: 8px; font-size: 13px; cursor: pointer; }
-.source-switch { display: inline-flex; padding: 2px; border-radius: 8px; background: #eef1f6; }
-.source-switch button { min-width: 0; padding: 5px 9px; border: 0; border-radius: 6px; color: #6b7688; background: transparent; font-size: 12px; }
-.source-switch button.active { color: #456bc3; background: #ffffff; box-shadow: 0 1px 3px rgba(61, 88, 146, 0.14); }
+.source-switch { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--theme-surface-muted); }
+.source-switch button { min-width: 0; padding: 5px 9px; border: 0; border-radius: 6px; color: var(--theme-text-secondary); background: transparent; font-size: 12px; }
+.source-switch button.active { color: var(--theme-accent); background: var(--theme-surface); box-shadow: 0 1px 3px var(--theme-shadow); }
 .source-switch button:disabled { opacity: 0.5; cursor: default; }
-.update-btn { color: #4f72c4; border: 1px solid #d7e1f5; background: #eef3fc; }
-.update-btn:hover:not(:disabled) { background: #e2ebfb; }
-.cancel-btn { color: #687386; border: 1px solid #dfe3ea; background: #fff; }
-.save-btn { color: #fff; border: 1px solid #557bd3; background: #5d82d8; }
+.update-btn { color: var(--theme-accent); border: 1px solid var(--theme-accent-border); background: var(--theme-accent-soft); }
+.update-btn:hover:not(:disabled) { background: var(--theme-accent-soft); }
+.cancel-btn { color: var(--theme-text-secondary); border: 1px solid var(--theme-border); background: var(--theme-surface); }
+.save-btn { color: var(--theme-on-action); border: 1px solid var(--theme-focus); background: var(--theme-action); }
 .modal-actions button:disabled, .close-btn:disabled { opacity: 0.5; cursor: default; }
 
 @media (max-width: 560px) {

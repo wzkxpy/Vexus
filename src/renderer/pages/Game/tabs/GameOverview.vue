@@ -172,10 +172,10 @@ const openEdit = (type: keyof Game) => {
   position: relative;
   min-width: 0;
   padding: 20px;
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--theme-border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 7px 25px rgba(50, 61, 86, 0.04);
+  background: var(--theme-surface-glass);
+  box-shadow: 0 7px 25px var(--theme-shadow);
 }
 
 .routes-section,
@@ -186,13 +186,13 @@ const openEdit = (type: keyof Game) => {
 }
 
 .routes-section { min-height: 180px; }
-.route-message { display: grid; min-height: 116px; place-items: center; color: #98a1b1; font-size: 13px; }
-.route-message.error { color: #c84d5a; }
-.section-empty { margin: 0; color: #98a1b1; font-size: 13px; }
+.route-message { display: grid; min-height: 116px; place-items: center; color: var(--theme-text-muted); font-size: 13px; }
+.route-message.error { color: var(--theme-danger); }
+.section-empty { margin: 0; color: var(--theme-text-muted); font-size: 13px; }
 
 .section h3 {
   margin: 0 0 12px;
-  color: #444e60;
+  color: var(--theme-text);
   font-size: 15px;
   font-weight: 600;
 }
@@ -215,16 +215,16 @@ const openEdit = (type: keyof Game) => {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  color: #8490a2;
-  background: #f2f3f6;
+  color: var(--theme-text-muted);
+  background: var(--theme-surface-muted);
   font-size: 14px;
   cursor: pointer;
   transition: 0.2s ease;
 }
 
 .edit-btn:hover:not(:disabled) {
-  color: #4f72c4;
-  background: #e9effb;
+  color: var(--theme-accent);
+  background: var(--theme-accent-soft);
 }
 
 .edit-btn:disabled {
@@ -264,7 +264,7 @@ const openEdit = (type: keyof Game) => {
 
 .character-name {
   overflow: hidden;
-  color: #40495a;
+  color: var(--theme-text);
   font-size: 14px;
   font-weight: 550;
   line-height: 1.4;
@@ -275,7 +275,7 @@ const openEdit = (type: keyof Game) => {
 .character-va {
   overflow: hidden;
   margin-top: 3px;
-  color: #929baa;
+  color: var(--theme-text-muted);
   font-size: 12px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -286,13 +286,13 @@ const openEdit = (type: keyof Game) => {
 .info-grid {
   display: grid;
   gap: 13px 20px;
-  color: #485264;
+  color: var(--theme-text-secondary);
   font-size: 15px;
 }
 
 .label {
   margin-right: 6px;
-  color: #949cab;
+  color: var(--theme-text-muted);
   font-weight: 400;
 }
 
@@ -306,8 +306,8 @@ const openEdit = (type: keyof Game) => {
 .tag {
   padding: 5px 10px;
   border-radius: 999px;
-  color: #5975b6;
-  background: #edf2fb;
+  color: var(--theme-accent);
+  background: var(--theme-accent-soft);
   font-size: 13px;
   font-weight: 450;
 }
@@ -315,7 +315,7 @@ const openEdit = (type: keyof Game) => {
 /* ===== 游戏简介 ===== */
 .description p {
   margin: 0;
-  color: #626d7e;
+  color: var(--theme-text-secondary);
   font-size: 15px;
   line-height: 1.85;
   white-space: pre-wrap;

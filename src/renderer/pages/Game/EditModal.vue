@@ -470,7 +470,7 @@ const handleSave = async () => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(23, 32, 48, 0.5);
+  background: var(--theme-scrim);
   backdrop-filter: blur(4px);
 }
 
@@ -479,11 +479,11 @@ const handleSave = async () => {
   flex-direction: column;
   width: min(520px, 100%);
   max-height: min(720px, calc(100vh - 48px));
-  border: 1px solid #e1e5ed;
+  border: 1px solid var(--theme-border);
   border-radius: 16px;
-  background: #ffffff;
-  color: #354052;
-  box-shadow: 0 24px 70px rgba(27, 37, 57, 0.22);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  box-shadow: 0 24px 70px var(--theme-shadow-strong);
   overflow: hidden;
 }
 
@@ -493,14 +493,14 @@ const handleSave = async () => {
   justify-content: space-between;
   gap: 16px;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid #eef1f4;
+  border-bottom: 1px solid var(--theme-divider);
 }
 
 .modal-header h3 {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--theme-text);
 }
 
 .modal-body {
@@ -516,7 +516,7 @@ const handleSave = async () => {
 
 .modal-body::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #cbd2df;
+  background: var(--theme-border-strong);
 }
 
 .field-grid {
@@ -572,29 +572,29 @@ const handleSave = async () => {
   flex-shrink: 0;
   place-items: center;
   width: 39px;
-  border: 1px solid #dde3ec;
+  border: 1px solid var(--theme-border);
   border-radius: 9px;
-  background: #f8fafc;
-  color: #5b6678;
+  background: var(--theme-field);
+  color: var(--theme-text-secondary);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .path-picker-btn:hover {
-  border-color: #c8d2e1;
-  background: #eef2f8;
-  color: #4668b8;
+  border-color: var(--theme-border-strong);
+  background: var(--theme-surface-muted);
+  color: var(--theme-accent);
 }
 
 .path-picker-btn:focus-visible {
-  outline: 2px solid #7899e2;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 2px;
 }
 
 .field-label {
   font-size: 13px;
   font-weight: 550;
-  color: #5b6678;
+  color: var(--theme-text-secondary);
 }
 
 input,
@@ -602,10 +602,10 @@ textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 9px 12px;
-  border: 1px solid #dde3ec;
+  border: 1px solid var(--theme-border);
   border-radius: 9px;
-  background: #f8fafc;
-  color: #1f2937;
+  background: var(--theme-field);
+  color: var(--theme-text);
   font: inherit;
   font-size: 14px;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
@@ -613,7 +613,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: #a3adbd;
+  color: var(--theme-text-muted);
 }
 
 input[type='number']::-webkit-inner-spin-button,
@@ -624,15 +624,15 @@ input[type='number']::-webkit-outer-spin-button {
 
 input:hover,
 textarea:hover {
-  border-color: #c8d2e1;
+  border-color: var(--theme-border-strong);
 }
 
 input:focus,
 textarea:focus {
   outline: none;
-  border-color: #7ba2f0;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.14);
+  border-color: var(--theme-focus);
+  background: var(--theme-surface);
+  box-shadow: 0 0 0 3px var(--theme-focus-ring);
 }
 
 textarea {
@@ -652,8 +652,8 @@ textarea.large {
   justify-content: space-between;
   gap: 10px;
   padding: 16px 24px 20px;
-  border-top: 1px solid #eef1f4;
-  background: #fbfcfe;
+  border-top: 1px solid var(--theme-divider);
+  background: var(--theme-field);
 }
 
 .update-group {
@@ -667,23 +667,23 @@ textarea.large {
   display: inline-flex;
   padding: 2px;
   border-radius: 8px;
-  background: #eef1f6;
+  background: var(--theme-surface-muted);
 }
 
 .source-switch button {
   padding: 5px 9px;
   border: 0;
   border-radius: 6px;
-  color: #6b7688;
+  color: var(--theme-text-secondary);
   background: transparent;
   font-size: 12px;
   cursor: pointer;
 }
 
 .source-switch button.active {
-  color: #456bc3;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(61, 88, 146, 0.14);
+  color: var(--theme-accent);
+  background: var(--theme-surface);
+  box-shadow: 0 1px 3px var(--theme-shadow);
 }
 
 .source-switch button:disabled {
@@ -699,13 +699,13 @@ textarea.large {
 
 .error-message {
   margin: 16px 0 0;
-  color: #c84d5a;
+  color: var(--theme-danger);
   font-size: 13px;
 }
 
 .hint-message {
   margin: 16px 0 0;
-  color: #8a94a7;
+  color: var(--theme-text-muted);
   font-size: 13px;
 }
 
@@ -729,31 +729,31 @@ textarea.large {
 }
 
 .btn.ghost {
-  color: #5b6678;
-  background: #eef1f6;
+  color: var(--theme-text-secondary);
+  background: var(--theme-surface-muted);
 }
 
 .btn.ghost:hover {
-  background: #e3e8f0;
+  background: var(--theme-surface-muted);
 }
 
 .btn.primary {
-  color: #ffffff;
-  background: #5a94f9;
-  box-shadow: 0 4px 12px rgba(90, 148, 249, 0.28);
+  color: var(--theme-on-action);
+  background: var(--theme-action);
+  box-shadow: 0 4px 12px var(--theme-focus-ring);
 }
 
 .btn.primary:hover {
-  background: #4785f2;
+  background: var(--theme-action);
 }
 
 .btn.update {
-  color: #4f72c4;
-  background: #e9effb;
+  color: var(--theme-accent);
+  background: var(--theme-accent-soft);
 }
 
 .btn.update:hover:not(:disabled) {
-  background: #dce7fb;
+  background: var(--theme-accent-soft);
 }
 
 .btn:disabled {

@@ -64,10 +64,10 @@ const showNavigator = computed(() => {
   flex-direction: column;
   gap: 8px;
   border-radius: 999px;
-  background: rgba(255,255,255,0.08);
+  background: var(--theme-surface-glass);
   backdrop-filter: blur(20px);
   z-index: 500;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px var(--theme-shadow);
   user-select: none;
 }
 
@@ -80,14 +80,16 @@ const showNavigator = computed(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  color: var(--theme-text-secondary);
   background: transparent;
   transition: all .25s ease;
 }
 .nav-item:hover {
-  background: rgba(255,255,255,.08);
+  background: var(--theme-surface-muted);
 }
 .nav-item.active {
-  background: rgba(255,255,255,.15);
+  color: var(--theme-accent);
+  background: var(--theme-accent-soft);
   transform: scale(1.08);
 }
 

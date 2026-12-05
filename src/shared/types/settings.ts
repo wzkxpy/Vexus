@@ -15,10 +15,18 @@ export interface AppInfo {
   issuesUrl: string
 }
 
+export const APP_THEMES = ['parchment', 'sage', 'dark'] as const
+export type AppTheme = typeof APP_THEMES[number]
+export const DEFAULT_THEME: AppTheme = 'parchment'
+
+export function isAppTheme(value: unknown): value is AppTheme {
+  return APP_THEMES.some(theme => theme === value)
+}
+
 export interface Settings {
   // 通用设置
   autoLaunch: boolean  // 开机自启
-  theme: 'light' | 'dark' | 'system' // 主题
+  theme: AppTheme
   gameTitle: 'Orig' | 'Local' // 游戏标题显示原名 or 译名
   subTitle: boolean // 是否区分展示主副标题
   playtimeFormat: 'detail' | 'decimal' // 总时长展示格式：XhYm 或 X.Xh

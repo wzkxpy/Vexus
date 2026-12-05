@@ -1,10 +1,17 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
-import type { Settings } from '@/shared/types'
+import { computed, shallowRef, watch } from 'vue'
+import { DEFAULT_THEME, type Settings } from '@/shared/types'
 
 export const useSettingsStore = defineStore('settings', () => {
   const settings = shallowRef<Settings | null>(null)
+  const theme = computed(() => settings.value?.theme ?? DEFAULT_THEME)
   let pending: Promise<Settings> | undefined
+
+  // 主题挂在文档根节点，让传送到 body 的弹窗也继承同一套配色。
+  watch(theme, value => { document.documentElement.dataset.theme = value }, {
+    immediate: true,
+    flush: 'sync'
+  })
 
   // 首次挂载页面前加载一次，后续导航直接使用内存中的偏好，避免布局跳变。
   function load(): Promise<Settings> {
@@ -24,5 +31,5 @@ export const useSettingsStore = defineStore('settings', () => {
     if (settings.value) settings.value = { ...settings.value, [key]: value }
   }
 
-  return { settings, load, save }
+  return { settings, theme, load, save }
 })

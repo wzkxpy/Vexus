@@ -135,18 +135,18 @@ async function save() {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(23, 32, 48, 0.5);
+  background: var(--theme-scrim);
 }
 
 .modal {
   width: min(520px, 100%);
   max-height: calc(100vh - 48px);
   overflow-y: auto;
-  border: 1px solid #e1e5ed;
+  border: 1px solid var(--theme-border);
   border-radius: 16px;
-  background: #ffffff;
-  color: #354052;
-  box-shadow: 0 24px 70px rgba(27, 37, 57, 0.22);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  box-shadow: 0 24px 70px var(--theme-shadow-strong);
 }
 
 .modal-header {
@@ -155,12 +155,12 @@ async function save() {
   justify-content: space-between;
   gap: 16px;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid #eef1f4;
+  border-bottom: 1px solid var(--theme-divider);
 }
 
 .modal-header h3 {
   margin: 0;
-  color: #1f2937;
+  color: var(--theme-text);
   font-size: 17px;
   font-weight: 600;
 }
@@ -173,13 +173,13 @@ async function save() {
   padding: 0;
   border: 0;
   border-radius: 10px;
-  color: #4b5563;
-  background: #f3f4f6;
+  color: var(--theme-text-secondary);
+  background: var(--theme-surface-muted);
   cursor: pointer;
 }
 
 .close-btn:hover:not(:disabled) {
-  background: #e5e7eb;
+  background: var(--theme-surface-muted);
 }
 
 .modal-body {
@@ -199,7 +199,7 @@ async function save() {
 }
 
 .field-label {
-  color: #5b6678;
+  color: var(--theme-text-secondary);
   font-size: 13px;
   font-weight: 550;
 }
@@ -208,19 +208,19 @@ input {
   box-sizing: border-box;
   width: 100%;
   padding: 9px 12px;
-  border: 1px solid #dde3ec;
+  border: 1px solid var(--theme-border);
   border-radius: 9px;
   outline: none;
-  background: #f8fafc;
-  color: #1f2937;
+  background: var(--theme-field);
+  color: var(--theme-text);
   font: inherit;
   font-size: 14px;
 }
 
 input:focus {
-  border-color: #7ba2f0;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.14);
+  border-color: var(--theme-focus);
+  background: var(--theme-surface);
+  box-shadow: 0 0 0 3px var(--theme-focus-ring);
 }
 
 input:disabled {
@@ -229,7 +229,7 @@ input:disabled {
 
 .error-message {
   margin: 14px 0 0;
-  color: #c84d5a;
+  color: var(--theme-danger);
   font-size: 13px;
 }
 
@@ -238,8 +238,8 @@ input:disabled {
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 24px 20px;
-  border-top: 1px solid #eef1f4;
-  background: #fbfcfe;
+  border-top: 1px solid var(--theme-divider);
+  background: var(--theme-field);
 }
 
 .btn {
@@ -253,13 +253,13 @@ input:disabled {
 }
 
 .btn.ghost {
-  color: #5b6678;
-  background: #eef1f6;
+  color: var(--theme-text-secondary);
+  background: var(--theme-surface-muted);
 }
 
 .btn.primary {
-  color: #ffffff;
-  background: #5a94f9;
+  color: var(--theme-on-action);
+  background: var(--theme-action);
 }
 
 .btn:disabled,

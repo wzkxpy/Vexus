@@ -29,10 +29,10 @@ const close = () => window.windowAPI.close()
   /* padding: 6px; */
   margin-right: 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--theme-surface-glass);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--theme-border);
+  box-shadow: 0 4px 16px var(--theme-shadow);
   pointer-events: auto;
   /* 页面顶栏可拖动窗口，但窗口按钮必须接收点击。 */
   -webkit-app-region: no-drag;
@@ -45,7 +45,7 @@ button {
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: #374151;
+  color: var(--theme-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,11 +55,11 @@ button {
     transform 0.12s;
 }
 button:hover {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--theme-surface-muted);
 }
 button.close:hover {
-  background: #e34451;
-  color: white;
+  background: var(--theme-danger-action);
+  color: var(--theme-on-action);
 }
 button:active {
   transform: scale(0.9);

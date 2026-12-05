@@ -8,11 +8,11 @@
           <defs>
             <marker :id="`${panelId}-done`" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5"
               orient="auto-start-reverse">
-              <polygon points="0,0 10,5 0,10" fill="#4f9b82" />
+              <polygon points="0,0 10,5 0,10" style="fill: var(--theme-success)" />
             </marker>
             <marker :id="`${panelId}-pending`" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5"
               orient="auto-start-reverse">
-              <polygon points="0,0 10,5 0,10" fill="#929eaf" />
+              <polygon points="0,0 10,5 0,10" style="fill: var(--theme-border-strong)" />
             </marker>
           </defs>
           <path v-for="edge in layout.edges" :key="`${edge.from.id}-${edge.to.id}`" :d="edgePath(edge)" :opacity="dependencyBus.paths.length ? 0.35 : 1" />
@@ -29,7 +29,7 @@
         <button type="button" v-for="node in routeNodes" :key="node.id" class="route-node"
           :class="[`type-${node.route?.type}`, { locked: node.route && lockStates.get(node.route.id) && !lockStates.get(node.route.id)?.unlocked, selected: node.route && selectedId === node.route.id, prerequisite: node.route && selectedState?.prerequisites.some(item => item.id === node.route?.id), 'prerequisite-completed': node.route && selectedState?.prerequisites.some(item => item.id === node.route?.id && item.completed) }]"
           :style="{ left: `${node.x}px`, top: `${node.y}px`, width: `${node.width}px`, height: `${node.height}px`, borderLeftColor: nodeBorderColor(node) }"
-          :title="`${node.route?.name ?? ''} · ${statusLabel(nodeStatus(node))}，点击查看详情`" :aria-expanded="selectedId === node.route?.id"
+          :aria-expanded="selectedId === node.route?.id"
           :aria-controls="panelId" aria-haspopup="dialog" @click="showDetails(node, $event)">
           <div class="route-copy">
             <strong><span v-for="(line, index) in node.nameLines" :key="index">{{ line }}</span></strong>
@@ -252,7 +252,7 @@ const edgePath = (edge: RouteTreeEdge) => routeTreeEdgePath(edge)
   display: grid;
   min-height: 116px;
   place-items: center;
-  color: #98a1b1;
+  color: var(--theme-text-muted);
   font-size: 13px;
 }
 
@@ -275,7 +275,7 @@ const edgePath = (edge: RouteTreeEdge) => routeTreeEdgePath(edge)
 
 .edge-layer path {
   fill: none;
-  stroke: #cbd5e6;
+  stroke: var(--theme-border-strong);
   stroke-width: 2;
 }
 
@@ -289,11 +289,11 @@ const edgePath = (edge: RouteTreeEdge) => routeTreeEdgePath(edge)
 .route-fork span {
   width: 11px;
   height: 11px;
-  border: 2px solid #9aa8bf;
+  border: 2px solid var(--theme-border-strong);
   border-radius: 2px;
-  background: #fff;
+  background: var(--theme-surface);
   transform: rotate(45deg);
-  box-shadow: 0 2px 6px rgba(46, 61, 88, 0.12);
+  box-shadow: 0 2px 6px var(--theme-shadow);
 }
 
 .route-node {
@@ -303,11 +303,11 @@ const edgePath = (edge: RouteTreeEdge) => routeTreeEdgePath(edge)
   min-width: 0;
   padding: 6px var(--node-padding);
   gap: 9px;
-  border: 1px solid #dce3ef;
-  border-left: 4px solid #7e91b5;
+  border: 1px solid var(--theme-border);
+  border-left: 4px solid var(--theme-border-strong);
   border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 4px 14px rgba(46, 61, 88, 0.07);
+  background: var(--theme-surface);
+  box-shadow: 0 4px 14px var(--theme-shadow);
   box-sizing: border-box;
   text-align: left;
   font-family: inherit;
@@ -318,24 +318,24 @@ button.route-node {
 }
 
 .route-node.locked {
-  background: #f4f6fa;
+  background: var(--theme-surface-muted);
 }
 
 .route-node.selected {
-  outline: 2px solid #7192d1;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 2px;
 }
 
 .route-node.prerequisite {
-  box-shadow: 0 0 0 2px #bdc6d5;
+  box-shadow: 0 0 0 2px var(--theme-border-strong);
 }
 
 .route-node.prerequisite-completed {
-  box-shadow: 0 0 0 2px #7dbca6;
+  box-shadow: 0 0 0 2px var(--theme-success);
 }
 
 .route-node:focus-visible {
-  outline: 2px solid #7192d1;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 3px;
 }
 
@@ -345,25 +345,25 @@ button.route-node {
   height: 16px;
   margin-left: auto;
   fill: none;
-  stroke: #8a95a7;
+  stroke: var(--theme-border-strong);
   stroke-width: 1.8;
   stroke-linecap: round;
 }
 
 .lock-icon.unlocked {
-  stroke: #4f9b82;
+  stroke: var(--theme-success);
 }
 
 .edge-layer .dependency-edge {
   stroke-linejoin: round;
   stroke-linecap: round;
-  stroke: #929eaf;
+  stroke: var(--theme-border-strong);
   stroke-dasharray: 5 4;
   stroke-width: 1.6;
 }
 
 .edge-layer .dependency-halo {
-  stroke: #fff;
+  stroke: var(--theme-surface);
   stroke-width: 5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -371,7 +371,7 @@ button.route-node {
 }
 
 .edge-layer .dependency-edge.completed {
-  stroke: #4f9b82;
+  stroke: var(--theme-success);
 }
 
 .lock-details {
@@ -381,11 +381,11 @@ button.route-node {
   padding: 16px;
   box-sizing: border-box;
   overflow-y: auto;
-  border: 1px solid #dce4f0;
+  border: 1px solid var(--theme-border);
   border-radius: 12px;
-  background: #fff;
-  color: #465064;
-  box-shadow: 0 12px 36px #20304e2e;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  box-shadow: 0 12px 36px var(--theme-shadow);
   font-size: 12px;
 }
 
@@ -406,19 +406,19 @@ button.route-node {
   margin-top: 8px;
   padding: 3px 7px;
   border-radius: 5px;
-  background: #f1f4f9;
-  color: #7b879a;
+  background: var(--theme-surface-muted);
+  color: var(--theme-text-muted);
   font-size: 11px;
 }
 
 .lock-status {
-  color: #8b7599;
+  color: var(--theme-note);
   margin: 10px 0;
 }
 
 .lock-status.unlocked,
 .condition-list .completed {
-  color: #4f9b82;
+  color: var(--theme-success);
 }
 
 .condition-summary,
@@ -454,7 +454,7 @@ button.route-node {
 }
 
 .details-note {
-  color: #8c96a6;
+  color: var(--theme-text-muted);
   margin: 10px 0 0;
 }
 
@@ -465,7 +465,7 @@ button.route-node {
   gap: 8px;
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #e8edf4;
+  border-top: 1px solid var(--theme-divider);
 }
 
 .route-playtime {
@@ -475,7 +475,7 @@ button.route-node {
   gap: 5px;
   min-width: 0;
   margin-left: auto;
-  color: #7b879a;
+  color: var(--theme-text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -489,30 +489,30 @@ button.route-node {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.saving-note { color: #8c96a6; font-size: 10px; }
+.saving-note { color: var(--theme-text-muted); font-size: 10px; }
 .status-select {
   flex-shrink: 0;
   max-width: 100%;
   padding: 5px 6px;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: #68758b;
-  background: #f2f4f8;
+  color: var(--theme-text-secondary);
+  background: var(--theme-surface-muted);
   font: inherit;
   cursor: pointer;
 }
-.status-select.status-Playing { color: #5076c5; background: #eef4ff; }
-.status-select.status-Completed { color: #43876f; background: #edf7f2; }
-.status-select.status-OnHold { color: #9a7d4c; background: #faf5e9; }
-.status-select:hover:not(:disabled) { border-color: #bdcbed; }
-.status-select:focus-visible { outline: 2px solid #7899e2; outline-offset: 2px; }
+.status-select.status-Playing { color: var(--theme-accent); background: var(--theme-accent-soft); }
+.status-select.status-Completed { color: var(--theme-success); background: var(--theme-success-soft); }
+.status-select.status-OnHold { color: var(--theme-warning); background: var(--theme-warning-soft); }
+.status-select:hover:not(:disabled) { border-color: var(--theme-border-strong); }
+.status-select:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
 .status-select:disabled {
   opacity: 0.6;
   cursor: default;
 }
 
 .status-error {
-  color: #c84d5a;
+  color: var(--theme-danger);
   line-height: 1.6;
 }
 
@@ -530,7 +530,7 @@ button.route-node {
 }
 
 .route-copy strong {
-  color: #465064;
+  color: var(--theme-text);
   font-size: var(--node-font-size);
   white-space: nowrap;
   line-height: calc(var(--node-font-size) + 4px);
@@ -540,14 +540,14 @@ button.route-node {
 
 .route-copy small {
   margin-top: 2px;
-  color: #9aa3b1;
+  color: var(--theme-text-muted);
   font-size: 10px;
   line-height: 12px;
 }
 
 .route-copy .node-status { display: flex; align-items: center; gap: 4px; }
 .node-status svg { flex: 0 0 auto; }
-.route-copy .node-status-Playing { color: #5076c5; }
-.route-copy .node-status-OnHold { color: #9a7d4c; }
-.route-copy .node-status-Completed { color: #43876f; }
+.route-copy .node-status-Playing { color: var(--theme-accent); }
+.route-copy .node-status-OnHold { color: var(--theme-warning); }
+.route-copy .node-status-Completed { color: var(--theme-success); }
 </style>

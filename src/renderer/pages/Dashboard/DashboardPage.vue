@@ -214,6 +214,7 @@
 </template>
 
 <script setup lang="ts">
+import { useChartTheme } from '@/renderer/composables/useChartTheme'
 import { computed, onActivated, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bar } from 'vue-chartjs'
@@ -239,7 +240,7 @@ type RangeGranularity = 'week' | 'month' | 'year'
 type TabValue = 'overview' | RangeGranularity
 interface DateRange { start: string; end: string }
 
-const BAR_COLOR = '#3156b4'
+const chartTheme = useChartTheme()
 const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
 const router = useRouter()
@@ -569,7 +570,7 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
     labels,
     datasets: [{
       data: values,
-      backgroundColor: BAR_COLOR,
+      backgroundColor: chartTheme.value.accent,
       borderRadius: 3,
       maxBarThickness: 28
     }]
@@ -601,7 +602,7 @@ function buildBarOptions(
         grid: { display: false },
         border: { display: false },
         ticks: {
-          color: '#8d96a6',
+          color: chartTheme.value.label,
           font: { size: 11 },
           autoSkip: !showEveryDayLabel,
           maxTicksLimit: showEveryDayLabel ? undefined : 12
@@ -609,32 +610,32 @@ function buildBarOptions(
       },
       y: {
         beginAtZero: true,
-        grid: { color: '#edf0f4' },
+        grid: { color: chartTheme.value.grid },
         border: { display: false },
-        ticks: { color: '#8d96a6', font: { size: 11 }, callback: yTickLabel }
+        ticks: { color: chartTheme.value.label, font: { size: 11 }, callback: yTickLabel }
       }
     }
   }
 }
 
 // 范围图以分钟为数值（月报横轴逐日标注），分布图以小时为数值。
-const barChartOptions = buildBarOptions(minutes => Math.round(minutes * 60), value => String(value))
-const dayChartOptions = buildBarOptions(
+const barChartOptions = computed(() => buildBarOptions(minutes => Math.round(minutes * 60), value => String(value)))
+const dayChartOptions = computed(() => buildBarOptions(
   minutes => Math.round(minutes * 60),
   value => String(value),
   true
-)
-const distributionChartOptions = buildBarOptions(
+))
+const distributionChartOptions = computed(() => buildBarOptions(
   hours => Math.round(hours * 3600),
   value => `${value}h`
-)
+))
 
 const rangeChartOptions = computed(() =>
   activeGranularity.value === 'year'
-    ? distributionChartOptions
+    ? distributionChartOptions.value
     : activeGranularity.value === 'month'
-      ? dayChartOptions
-      : barChartOptions
+      ? dayChartOptions.value
+      : barChartOptions.value
 )
 
 // 总览分布（小时单位，保留一位小数）
@@ -644,7 +645,7 @@ const hourChartData = computed<ChartData<'bar'>>(() => {
     labels: seconds.map((_, index) => String(index)),
     datasets: [{
       data: seconds.map(value => Math.round(value / 360) / 10),
-      backgroundColor: BAR_COLOR,
+      backgroundColor: chartTheme.value.accent,
       borderRadius: 3,
       maxBarThickness: 18
     }]
@@ -657,7 +658,7 @@ const weekdayChartData = computed<ChartData<'bar'>>(() => {
     labels: WEEKDAY_LABELS,
     datasets: [{
       data: seconds.map(value => Math.round(value / 360) / 10),
-      backgroundColor: BAR_COLOR,
+      backgroundColor: chartTheme.value.accent,
       borderRadius: 3,
       maxBarThickness: 34
     }]
@@ -723,8 +724,8 @@ function openGame(id: string) {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f3f4f6;
-  color: #111827;
+  background: var(--theme-page);
+  color: var(--theme-text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont;
 }
 
@@ -740,7 +741,7 @@ function openGame(id: string) {
 
 .drag-region h1 {
   margin: 0;
-  color: #23324b;
+  color: var(--theme-text);
   font-size: 26px;
   font-weight: 750;
   line-height: 1.15;
@@ -764,7 +765,7 @@ function openGame(id: string) {
   width: 6px;
 }
 .main-content::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, .2);
+  background: var(--theme-border-strong);
   border-radius: 999px;
 }
 
@@ -782,21 +783,21 @@ function openGame(id: string) {
   padding: 8px 12px 11px;
   border: 0;
   background: transparent;
-  color: #919aab;
+  color: var(--theme-text-muted);
   font: inherit;
   font-size: 15px;
   cursor: pointer;
 }
 .page-tabs button:hover {
-  color: #3156b4;
+  color: var(--theme-accent);
 }
 .page-tabs button:focus-visible {
-  outline: 2px solid #5879cd;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 2px;
   border-radius: 4px;
 }
 .page-tabs button.active {
-  color: #3156b4;
+  color: var(--theme-accent);
   font-weight: 600;
 }
 .page-tabs button.active::after {
@@ -807,7 +808,7 @@ function openGame(id: string) {
   bottom: 0;
   height: 3px;
   border-radius: 3px;
-  background: #3156b4;
+  background: var(--theme-action);
 }
 
 .kpi-row {
@@ -827,14 +828,14 @@ function openGame(id: string) {
   justify-content: space-between;
 }
 .kpi-label {
-  color: #9099a9;
+  color: var(--theme-text-muted);
   font-size: 13px;
 }
 .kpi-icon {
-  color: #b0b9c8;
+  color: var(--theme-text-muted);
 }
 .kpi-value {
-  color: #3d485b;
+  color: var(--theme-text);
   font-size: 23px;
   font-weight: 600;
   line-height: 1.1;
@@ -842,7 +843,7 @@ function openGame(id: string) {
 }
 .kpi-value small {
   margin-left: 3px;
-  color: #9aa2b0;
+  color: var(--theme-text-muted);
   font-size: 12px;
   font-weight: 400;
 }
@@ -859,17 +860,17 @@ function openGame(id: string) {
   font-variant-numeric: tabular-nums;
 }
 .kpi-delta.up {
-  color: #c04545;
+  color: var(--theme-danger);
 }
 .kpi-delta.down {
-  color: #3f8f5f;
+  color: var(--theme-success);
 }
 
 .card {
-  border: 1px solid #e5e9f0;
+  border: 1px solid var(--theme-border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, .86);
-  box-shadow: 0 7px 25px rgba(50, 61, 86, .04);
+  background: var(--theme-surface-glass);
+  box-shadow: 0 7px 25px var(--theme-shadow);
   padding: 18px 22px 20px;
 }
 
@@ -883,7 +884,7 @@ function openGame(id: string) {
 }
 .card-header h2 {
   margin: 0;
-  color: #444e60;
+  color: var(--theme-text);
   font-size: 15px;
   font-weight: 600;
 }
@@ -903,24 +904,24 @@ function openGame(id: string) {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #465873;
+  color: var(--theme-text-secondary);
   cursor: pointer;
 }
 .range-arrow:hover:not(:disabled) {
-  background: #e7ecf5;
+  background: var(--theme-surface-muted);
 }
 .range-arrow:disabled {
-  color: #c6cedb;
+  color: var(--theme-text-muted);
   cursor: default;
 }
 .range-arrow:focus-visible {
-  outline: 2px solid #5879cd;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 2px;
 }
 .range-label {
   min-width: 100px;
   text-align: center;
-  color: #3d485b;
+  color: var(--theme-text);
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -935,7 +936,7 @@ function openGame(id: string) {
 }
 
 .list-meta {
-  color: #9099a9;
+  color: var(--theme-text-muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -954,27 +955,28 @@ function openGame(id: string) {
   cursor: pointer;
 }
 .game-rows li:hover {
-  background: #f3f6fa;
+  background: var(--theme-surface-muted);
 }
 .row-thumb {
   flex: none;
-  width: 32px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 4px;
   object-fit: cover;
-  background: #e7ecf4;
+  object-position: center;
+  background: var(--theme-surface-muted);
 }
 .row-thumb-placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #b0b9c8;
+  color: var(--theme-text-muted);
 }
 .row-rank {
   flex: none;
   width: 20px;
   text-align: right;
-  color: #b0b9c8;
+  color: var(--theme-text-muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -984,25 +986,25 @@ function openGame(id: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #30394d;
+  color: var(--theme-text);
   font-size: 14px;
 }
 .row-time {
   flex: none;
-  color: #6b7688;
+  color: var(--theme-text-secondary);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .empty-hint {
   margin: 12px 0;
-  color: #9099a9;
+  color: var(--theme-text-muted);
   font-size: 14px;
   text-align: center;
 }
 .status-error {
   margin: 0;
-  color: #c04545;
+  color: var(--theme-danger);
   font-size: 13px;
 }
 
@@ -1014,7 +1016,7 @@ function openGame(id: string) {
   height: 6px;
 }
 .heatmap-scroll::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, .2);
+  background: var(--theme-border-strong);
   border-radius: 999px;
 }
 .heatmap-content {
@@ -1030,7 +1032,7 @@ function openGame(id: string) {
   margin-bottom: 4px;
   height: 14px;
   overflow: hidden;
-  color: #b0b9c8;
+  color: var(--theme-text-muted);
   font-size: 10px;
 }
 .heatmap-months span {
@@ -1046,7 +1048,7 @@ function openGame(id: string) {
   grid-template-rows: repeat(7, 1fr);
   row-gap: 3px;
   width: 15px;
-  color: #b0b9c8;
+  color: var(--theme-text-muted);
   font-size: 10px;
 }
 .heatmap-weekdays span {
@@ -1075,25 +1077,25 @@ function openGame(id: string) {
   width: 100%;
   aspect-ratio: 1;
   border-radius: 2px;
-  background: #edf0f4;
+  background: var(--theme-surface-muted);
 }
 .heatmap-cell.level-1 {
-  background: #dbe4f5;
+  background: color-mix(in srgb, var(--theme-accent) 22%, var(--theme-surface));
 }
 .heatmap-cell.level-2 {
-  background: #b3c7ec;
+  background: color-mix(in srgb, var(--theme-accent) 44%, var(--theme-surface));
 }
 .heatmap-cell.level-3 {
-  background: #7b9ade;
+  background: color-mix(in srgb, var(--theme-accent) 68%, var(--theme-surface));
 }
 .heatmap-cell.level-4 {
-  background: #3156b4;
+  background: var(--theme-accent);
 }
 .heatmap-legend {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #b0b9c8;
+  color: var(--theme-text-muted);
   font-size: 11px;
 }
 .heatmap-legend .heatmap-cell {

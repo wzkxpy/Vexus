@@ -237,7 +237,7 @@ function save() {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,.6);
+  background: var(--theme-scrim);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -247,25 +247,25 @@ function save() {
 .modal {
   width: 760px;
   max-width: 90vw;
-  background: white;
+  background: var(--theme-surface);
   border-radius: 12px;
   user-select: none;
 }
 
 .modal-header {
   padding: 20px 28px 16px;
-  border-bottom: 1px solid #eef1f4;
+  border-bottom: 1px solid var(--theme-divider);
   display: flex;
   justify-content: space-between;
   align-items: start;
 }
 .modal-header h3 {
   margin: 0;
-  color: #111827;
+  color: var(--theme-text);
 }
 .modal-header p {
   margin: 6px 0 0;
-  color: #6b7280;
+  color: var(--theme-text-secondary);
   font-size: 14px;
 }
 
@@ -279,7 +279,7 @@ function save() {
 
 .label {
   margin-bottom: 12px;
-  color: #aaa;
+  color: var(--theme-text-muted);
 }
 
 .title-row {
@@ -287,7 +287,7 @@ function save() {
   font-weight: 700;
   line-height: 1.4;
   word-break: break-all;
-  background: #f4f4f4;
+  background: var(--theme-surface-muted);
   border-radius: 22px;
   padding: 12px 20px 16px 20px;
 }
@@ -295,14 +295,14 @@ function save() {
 .boundary {
   font-size: 28px;
   font-weight: 400;
-  color: #d8d8d8;
+  color: var(--theme-text-muted);
   cursor: pointer;
 }
 .boundary:hover {
-  color: #888888;
+  color: var(--theme-text-muted);
 }
 .boundary.active {
-  color: #323232;
+  color: var(--theme-text);
 }
 .boundary.disabled {
   opacity: 0.15; /*  */
@@ -310,13 +310,13 @@ function save() {
 }
 
 .main {
-  color: #474747;
+  color: var(--theme-text);
 }
 .gap {
-  color: #ccc;
+  color: var(--theme-text-muted);
 }
 .sub {
-  color: #6aa9ff;
+  color: var(--theme-accent);
 }
 
 /* 空格样式 */
@@ -339,7 +339,7 @@ function save() {
 }
 
 .primary {
-  background: #4d8dff;
-  color: white;
+  background: var(--theme-action);
+  color: var(--theme-on-action);
 }
 </style>

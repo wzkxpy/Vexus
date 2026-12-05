@@ -264,7 +264,7 @@ function close() {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,.25);
+  background: var(--theme-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -273,10 +273,10 @@ function close() {
 
 .modal {
   width: 560px;
-  background: white;
+  background: var(--theme-surface);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 20px 40px rgba(0,0,0,.15);
+  box-shadow: 0 20px 40px var(--theme-shadow);
 }
 
 .header {
@@ -284,7 +284,7 @@ function close() {
   justify-content: space-between;
   align-items: center;
   padding: 6px 18px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--theme-border);
 }
 
 .title h2 {
@@ -301,20 +301,20 @@ function close() {
   display: flex;
   gap: 6px;
   padding: 10px 16px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--theme-border);
 }
 
 .source {
   padding: 6px 12px;
   border-radius: 999px;
   border: none;
-  background: #f3f4f6;
+  background: var(--theme-surface-muted);
   cursor: pointer;
 }
 
 .source.active {
-  background: #71a2f6;
-  color: white;
+  background: var(--theme-action);
+  color: var(--theme-on-action);
 }
 
 .content {
@@ -329,7 +329,7 @@ function close() {
 .search-box input {
   flex: 1;
   padding: 8px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--theme-border-strong);
   border-radius: 6px;
 }
 
@@ -338,8 +338,8 @@ function close() {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  background: #5a94f9;
-  color: white;
+  background: var(--theme-action);
+  color: var(--theme-on-action);
   cursor: pointer;
 }
 
@@ -353,17 +353,17 @@ function close() {
   min-height: 120px;
   margin-top: 14px;
   max-height: 380px;
-  border: 1px dashed #c1c2c6;
+  border: 1px dashed var(--theme-border-strong);
   border-radius: 8px;
   overflow-y: auto;
   padding: 14px;
-  background-color: #f8f8f8;
+  background-color: var(--theme-field);
 }
 .result-placeholder::-webkit-scrollbar {
   width: 4px;
 }
 .result-placeholder::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: var(--theme-border-strong);
   border-radius: 6px;
 }
 
@@ -374,10 +374,10 @@ function close() {
   justify-content: center;
   align-items: center;
   font-size: 14px;
-  color: #9ca3af;
+  color: var(--theme-text-muted);
 }
 .empty-state.error {
-  color: #ef4444;
+  color: var(--theme-danger);
 }
 /* 单卡片 */
 .result-card {
@@ -412,7 +412,7 @@ function close() {
   justify-content: space-between;
   gap: 14px;
   padding: 10px 12px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--theme-border);
 }
 
 .list-info {
@@ -422,14 +422,14 @@ function close() {
 
 .name {
   font-weight: 600;
-  color: #111827;
+  color: var(--theme-text);
 }
 
 .meta {
   display: flex;
   gap: 10px;
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--theme-text-muted);
   margin-top: 6px;
 }
 </style>

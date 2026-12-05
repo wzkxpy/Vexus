@@ -550,7 +550,7 @@ const removeSession = async (s: Session) => {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, .55);
+  background: var(--theme-scrim);
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
@@ -564,11 +564,11 @@ const removeSession = async (s: Session) => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: var(--theme-surface);
   border-radius: 14px;
   padding: 24px;
   overflow: hidden;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, .25);
+  box-shadow: 0 20px 40px var(--theme-shadow-strong);
 }
 
 .header {
@@ -584,17 +584,17 @@ const removeSession = async (s: Session) => {
   align-items: center;
   justify-content: center;
   border: none;
-  background: #f3f4f6;
+  background: var(--theme-surface-muted);
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  color: #4b5563;
+  color: var(--theme-text-secondary);
   cursor: pointer;
   transition: .2s;
 }
 
 .close-btn:hover {
-  background: #e5e7eb;
+  background: var(--theme-surface-muted);
 }
 
 .session-list {
@@ -610,14 +610,14 @@ const removeSession = async (s: Session) => {
 .pending-tags {
   margin-top: 14px;
   padding: 12px;
-  border: 1px solid #efe3ca;
+  border: 1px solid var(--theme-warning-border);
   border-radius: 10px;
-  background: #fdf9f0;
+  background: var(--theme-warning-soft);
 }
 
 .pending-title {
   margin-bottom: 8px;
-  color: #8a6d3b;
+  color: var(--theme-warning);
   font-size: 12px;
   font-weight: 600;
 }
@@ -637,14 +637,14 @@ const removeSession = async (s: Session) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #6d5325;
+  color: var(--theme-warning);
   font-size: 13px;
   font-weight: 550;
 }
 
 .pending-meta {
   flex-shrink: 0;
-  color: #998a6c;
+  color: var(--theme-text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -653,21 +653,21 @@ const removeSession = async (s: Session) => {
   flex: 1;
   min-width: 0;
   padding: 4px 6px;
-  border: 1px solid #dfcfae;
+  border: 1px solid var(--theme-warning-border);
   border-radius: 6px;
-  background: #fff;
-  color: #6d5325;
+  background: var(--theme-surface);
+  color: var(--theme-warning);
   font-size: 12px;
 }
 
 .pending-error {
   margin: 8px 0 0;
-  color: #b91c1c;
+  color: var(--theme-danger);
   font-size: 12px;
 }
 
 .route-pending {
-  color: #9a7d4c;
+  color: var(--theme-warning);
 }
 
 .session-list::-webkit-scrollbar {
@@ -676,7 +676,7 @@ const removeSession = async (s: Session) => {
 
 .session-list::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #cbd2df;
+  background: var(--theme-border-strong);
 }
 
 /* 表头 */
@@ -686,7 +686,7 @@ const removeSession = async (s: Session) => {
   z-index: 1;
   font-weight: 560;
   font-size: 14px;
-  color: #555555;
+  color: var(--theme-text-secondary);
 }
 
 .session-item {
@@ -698,27 +698,27 @@ const removeSession = async (s: Session) => {
 
   padding: 12px;
   border-radius: 10px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: var(--theme-field);
+  border: 1px solid var(--theme-border);
 
   transition: .15s;
 }
 
 .session-item:hover {
-  background: #f3f4f6;
+  background: var(--theme-surface-muted);
 }
 
 /* 值显示 */
 .value {
   font-size: 14px;
-  color: #374151;
+  color: var(--theme-text);
 }
 
 /* duration 标签 */
 .duration {
   display: inline-block;
-  background: #e0ecff;
-  color: #1d4ed8;
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent);
   padding: 4px 8px;
   border-radius: 6px;
   font-size: 13px;
@@ -727,7 +727,7 @@ const removeSession = async (s: Session) => {
 
 /* 输入框 */
 input {
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--theme-border-strong);
   border-radius: 6px;
   padding: 5px 8px;
   font-size: 14px;
@@ -742,18 +742,18 @@ input {
 }
 
 .route-select {
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--theme-border-strong);
   border-radius: 6px;
   padding: 5px 8px;
   font-size: 14px;
-  background: #fff;
+  background: var(--theme-surface);
   transition: .15s;
 }
 
 .route-select:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, .15);
+  border-color: var(--theme-focus);
+  box-shadow: 0 0 0 2px var(--theme-focus-ring);
 }
 
 .route-value {
@@ -764,12 +764,12 @@ input {
 
 input:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, .15);
+  border-color: var(--theme-focus);
+  box-shadow: 0 0 0 2px var(--theme-focus-ring);
 }
 
 input:disabled {
-  background: #f3f4f6;
+  background: var(--theme-surface-muted);
 }
 
 /* 按钮区 */
@@ -789,11 +789,11 @@ button {
   padding: 5px 10px;
   font-size: 13px;
   cursor: pointer;
-  background: #e5e7eb;
+  background: var(--theme-surface-muted);
   transition: .15s;
 }
 button:hover {
-  background: #d1d5db;
+  background: var(--theme-border-strong);
 }
 
 /* 添加按钮 */
@@ -803,8 +803,8 @@ button:hover {
   justify-content: center;
   gap: 5px;
   width: 120px;
-  background: #2563eb;
-  color: white;
+  background: var(--theme-action);
+  color: var(--theme-on-action);
   border: none;
   padding: 7px;
   border-radius: 8px;
@@ -812,7 +812,7 @@ button:hover {
   margin-bottom: 8px;
 }
 .add-btn:hover {
-  background: #1d4ed8;
+  background: var(--theme-action-hover);
 }
 
 .footer-actions {
@@ -829,21 +829,21 @@ button:hover {
 }
 
 .import-btn {
-  color: #1d4ed8;
-  background: #dbeafe;
+  color: var(--theme-accent);
+  background: var(--theme-accent-soft);
 }
 
 .import-btn:hover {
-  background: #bfdbfe;
+  background: var(--theme-accent-soft);
 }
 
 .export-btn {
-  color: #3f5f9e;
-  background: #e8edf7;
+  color: var(--theme-accent);
+  background: var(--theme-surface-muted);
 }
 
 .export-btn:hover:not(:disabled) {
-  background: #dbe3f2;
+  background: var(--theme-surface-muted);
 }
 
 .export-btn:disabled {
@@ -853,7 +853,7 @@ button:hover {
 
 .export-error {
   margin: 12px 0 0;
-  color: #b91c1c;
+  color: var(--theme-danger);
   font-size: 12px;
 }
 
@@ -870,7 +870,7 @@ button:hover {
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  color: #4b5563;
+  color: var(--theme-text-secondary);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -901,34 +901,34 @@ button:hover {
 }
 
 .extra-edit-actions .extra-confirm {
-  color: #ffffff;
-  background: #22c55e;
+  color: var(--theme-on-action);
+  background: var(--theme-success-action);
 }
 
 .extra-edit-actions .extra-confirm:hover {
-  background: #16a34a;
+  background: var(--theme-success-action);
 }
 
 .extra-error {
-  color: #b91c1c;
+  color: var(--theme-danger);
   font-size: 12px;
 }
 
 /* 保存按钮 */
 .actions button:nth-child(3) {
-  background: #22c55e;
-  color: white;
+  background: var(--theme-success-action);
+  color: var(--theme-on-action);
 }
 .actions button:nth-child(3):hover {
-  background: #16a34a;
+  background: var(--theme-success-action);
 }
 
 /* 删除按钮 */
 .danger {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--theme-danger-soft);
+  color: var(--theme-danger);
 }
 .danger:hover {
-  background: #fecaca;
+  background: var(--theme-danger-soft);
 }
 </style>

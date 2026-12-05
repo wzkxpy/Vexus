@@ -15,14 +15,14 @@ import { X } from '@lucide/vue'
   height: 34px;
   border: none;
   border-radius: 10px;
-  background: #f3f4f6;
+  background: var(--theme-surface-muted);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #4b5563;
+  color: var(--theme-text-secondary);
 }
 .close-btn:hover {
-  background: #e5e7eb;
+  background: var(--theme-surface-muted);
 }
 </style>

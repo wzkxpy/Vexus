@@ -58,7 +58,7 @@ function select() {
 .cover {
   width: 100%;
   aspect-ratio: 7 / 10; /* 固定宽高比 */
-  background: #2a2a2a;
+  background: var(--theme-surface-muted);
   cursor: pointer;
   border-radius: 8px;
   overflow: hidden; /* 防止图片放大溢出 */
@@ -86,6 +86,6 @@ function select() {
   font-size: 14px;
   font-weight: 550;
   text-align: center;
-  color: #2d2d2d;
+  color: var(--theme-text);
 }
 </style>

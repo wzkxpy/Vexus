@@ -14,6 +14,7 @@ import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
 import { getSettings, getSetting, setSetting, Settings } from '../settings'
+import { isAppTheme } from '@/shared/types'
 import { RouteService } from '../database/route.service'
 import { RouteTreeService } from '../services/routeTree'
 import type { VoiceActorAliasService } from '../services/voiceActorAlias'
@@ -249,6 +250,9 @@ export function registerSettingsIPC(voiceActorAliasService: VoiceActorAliasServi
     return getSetting(key)
   })
   handle('setSetting', (_, key: keyof Settings, value: any) => {
+    if (key === 'theme' && !isAppTheme(value)) {
+      throw new UserError('无效的界面主题')
+    }
     if (key === 'autoLaunch') {
       setAutoLaunch(Boolean(value))
       return

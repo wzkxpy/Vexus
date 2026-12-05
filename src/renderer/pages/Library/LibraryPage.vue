@@ -254,8 +254,8 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f3f4f6;
-  color: #111827;
+  background: var(--theme-page);
+  color: var(--theme-text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont;
 }
 
@@ -288,7 +288,7 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
 
 .drag-region h1 {
   margin: 0;
-  color: #23324b;
+  color: var(--theme-text);
   font-size: 26px;
   font-weight: 750;
   line-height: 1.15;
@@ -326,7 +326,7 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
 }
 
 .library-actions button:focus-visible {
-  outline: 2px solid #5879cd;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 2px;
 }
 
@@ -334,26 +334,26 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
 .sort-order-button,
 .series-mode-button {
   background: transparent;
-  color: #465873;
+  color: var(--theme-text-secondary);
 }
 
 .sort-button:hover,
 .sort-order-button:hover,
 .series-mode-button:hover,
 .series-mode-button.active {
-  background: #e7ecf5;
-  color: #3156b4;
+  background: var(--theme-surface-muted);
+  color: var(--theme-accent);
 }
 
 .library-actions .add-button {
   padding-inline: 12px;
-  background: #3156b4;
-  color: white;
+  background: var(--theme-action);
+  color: var(--theme-on-action);
   font-weight: 600;
 }
 
-.add-button:hover {
-  background: #274898;
+.library-actions .add-button:hover {
+  background: var(--theme-action-hover);
 }
 
 /* 滚动条 */
@@ -361,7 +361,7 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
   width: 6px;
 }
 .main-content::-webkit-scrollbar-thumb {
-  background: rgba(0,0,0,.2);
+  background: var(--theme-border-strong);
   border-radius: 999px;
 }
 /* ===== Game Grid ===== */
