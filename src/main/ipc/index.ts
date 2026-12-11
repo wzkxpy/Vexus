@@ -9,7 +9,7 @@ import * as path from 'path'
 import { GameService } from '../database/game.service'
 import { SessionService } from '../database/session.service'
 import { Game, NewGame, Route, RouteStatus, RouteTree, Session, GAME_METADATA_SECTIONS } from '@/shared/types'
-import type { AppInfo, BackupExportResult, GameMetadataSection, ProviderSource } from '@/shared/types'
+import type { GameMediaType, AppInfo, BackupExportResult, GameMetadataSection, ProviderSource } from '@/shared/types'
 import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
@@ -176,7 +176,7 @@ export function registerDBIPC(
     }
     return gameService.updateCharacters(gameId, characters)
   })
-  handle('updateMedia', (_, gameId: string, type: 'cover' | 'banner' | 'icon', sourcePath: string) => {
+  handle('updateMedia', (_, gameId: string, type: GameMediaType, sourcePath: string | null) => {
     return gameService.updateMedia(gameId, type, sourcePath)
   })
   handle('renameSeries', (_, oldName: string, newName: string) => {

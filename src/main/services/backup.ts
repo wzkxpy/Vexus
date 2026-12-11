@@ -216,7 +216,7 @@ export class BackupService {
     for (const entry of entries) {
       if (entry.isDirectory()) {
         // 头像处理与下载过程中留下的临时目录没有备份价值。
-        if (entry.name === 'temp' || entry.name.startsWith('.avatar-')) continue
+        if (entry.name === 'temp' || entry.name.startsWith('.avatar-') || entry.name.startsWith('.media-')) continue
         files.push(
           ...this.collectMedia(path.join(dir, entry.name), `${zipPrefix}/${entry.name}`)
         )

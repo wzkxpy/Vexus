@@ -1,6 +1,6 @@
 // src/main/services/game.service.ts
 import type { GameRepository } from './game.repo'
-import { GAME_METADATA_SECTIONS } from '@/shared/types'
+import { GAME_METADATA_SECTIONS, GAME_MEDIA_TYPES, type GameMediaType } from '@/shared/types'
 import type {
   CharacterDraft,
   ExternalScoreFetchResult,
@@ -25,19 +25,41 @@ export class GameService {
     private routeTreeStore: RouteTreeFileStore
   ) {}
 
-  // private mediaBaseDir = path.join(app.getPath('userData'), 'media')
+  // 同一游戏的导入、头像及媒体提交按请求顺序执行，失败不阻塞后续请求。
+  private pendingMedia = new Map<string, Promise<void>>()
 
-  async addGame(newGame: NewGame): Promise<string> {
-    const { id, media, characters } = newGame;
-    const normalizedCharacters = characters
-      ? this.voiceActorAliases.normalizeCharacters(characters)
-      : characters
-    await this.mediaService.initMedia(id, media, normalizedCharacters);
-    return this.repo.add({ ...newGame, characters: normalizedCharacters });
+  private async serializeMedia<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const task = (this.pendingMedia.get(id) ?? Promise.resolve()).then(work)
+    const done = task.then(() => {}, () => {})
+    this.pendingMedia.set(id, done)
+    try {
+      return await task
+    } finally {
+      if (this.pendingMedia.get(id) === done) this.pendingMedia.delete(id)
+    }
   }
 
-  
+  addGame(newGame: NewGame): Promise<string> {
+    const { id, media, characters } = newGame
+    return this.serializeMedia(id, async () => {
+      if (this.repo.get(id)) throw new UserError('游戏已存在')
+      // 新增时只接收远程图片，文件名及本地引用一律由主进程生成。
+      const drafts = this.voiceActorAliases.normalizeCharacters(characters ?? [])
+        .map(({ name, voiceActor, avatarUrl }) => ({ name, voiceActor, avatarUrl }))
+      const prepared = await this.mediaService.prepareDownloads(id, media, drafts)
+      try {
+        return this.repo.add({
+          ...newGame, media: prepared.media, characters: characters ? prepared.characters : undefined
+        })
+      } catch (error) {
+        this.mediaService.discardPreparedMedia(prepared)
+        throw error
+      }
+    })
+  }
+
   deleteGame(id: string): boolean {
+    if (this.pendingMedia.has(id)) throw new UserError('媒体正在保存，请稍后再删除游戏')
     // DB 是权威数据源：删除成功后再尽力清理外部资源，清理失败只记日志。
     const deleted = this.repo.delete(id)
     if (!deleted) return false
@@ -94,7 +116,11 @@ export class GameService {
     return fetchGameScores(game.externalIds)
   }
 
-  async updateCharacters(gameId: string, characters: CharacterDraft[]): Promise<Game> {
+  updateCharacters(gameId: string, characters: CharacterDraft[]): Promise<Game> {
+    return this.serializeMedia(gameId, () => this.saveCharacters(gameId, characters))
+  }
+
+  private async saveCharacters(gameId: string, characters: CharacterDraft[]): Promise<Game> {
     const game = this.repo.get(gameId)
     if (!game) throw new UserError('Game not found')
     if (!Array.isArray(characters)) throw new UserError('无效的角色数据')
@@ -117,48 +143,46 @@ export class GameService {
     }
 
     const normalizedCharacters = this.voiceActorAliases.normalizeCharacters(characters)
-    const prepared = await this.mediaService.prepareCharacterAvatars(gameId, normalizedCharacters)
+    const prepared = await this.mediaService.prepareDownloads(gameId, {}, normalizedCharacters)
     try {
-      const updatedGame: Game = { ...game, characters: prepared.characters }
-      this.repo.update(updatedGame)
-
-      try {
-        this.mediaService.cleanupUnusedCharacterAvatars(
-          gameId,
-          game.characters ?? [],
-          prepared.characters
-        )
-      } catch (error) {
-        logger.error('media', 'failed to clean up old character avatars', { gameId, error })
-      }
-      return updatedGame
+      if (!this.repo.updateCharacters(gameId, prepared.characters)) throw new UserError('角色保存失败')
     } catch (error) {
-      this.mediaService.discardPreparedMedia(prepared.createdPaths)
+      this.mediaService.discardPreparedMedia(prepared)
       throw error
     }
-  }
 
-  // 更新单个媒体资源
-  async updateMedia(gameId: string, type: 'cover' | 'banner' | 'icon', sourcePath: string) {
-    const game = this.repo.get(gameId)
-    if (!game) throw new UserError('Game not found')
-
-    // 1. 让 MediaService 处理文件
-    const savedPath = await this.mediaService.setMediaFromFile(gameId, type, sourcePath)
-
-    // 2. 更新 game 对象
-    const updatedGame: Game = {
-      ...game,
-      media: {
-        ...game.media,
-        [`${type}Path`]: savedPath
-      }
+    const retained = new Set([...Object.values(game.media), ...prepared.characters.map(character => character.avatarPath)])
+    for (const url of currentAvatarPaths) {
+      if (!retained.has(url)) this.mediaService.removePrevious(gameId, 'avatar', url)
     }
-    // 3. 写入数据库
-    this.repo.update(updatedGame)
-    return savedPath
+    return this.repo.get(gameId)!
   }
 
+  async updateMedia(gameId: string, type: GameMediaType, sourcePath: string | null): Promise<string | null> {
+    if (!GAME_MEDIA_TYPES.includes(type) || typeof gameId !== 'string') throw new UserError('无效的媒体请求')
+    return this.serializeMedia(gameId, async () => {
+      const game = this.repo.get(gameId)
+      if (!game) throw new UserError('游戏不存在')
+      const field = `${type}Path` as const
+      const previous = game.media[field]
+      const prepared = sourcePath === null ? null : await this.mediaService.prepareLocal(gameId, type, sourcePath)
+      const next = prepared?.media[field] ?? null
+      try {
+        if (!this.repo.updateMediaPath(gameId, type, next)) throw new UserError('媒体保存失败')
+      } catch (error) {
+        if (prepared) this.mediaService.discardPreparedMedia(prepared)
+        throw error
+      }
+
+      // 数据库提交后清理失败只记日志，不能将已提交的文件当作失败回滚。
+      game.media[field] = next ?? undefined
+      if (previous && !Object.values(game.media).includes(previous) &&
+          !game.characters?.some(character => character.avatarPath === previous)) {
+        this.mediaService.removePrevious(gameId, type, previous)
+      }
+      return next
+    })
+  }
 
   getGame(id: string): Game | null {
     const game = this.repo.get(id)

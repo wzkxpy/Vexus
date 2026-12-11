@@ -1,5 +1,9 @@
 // src/shared/types/game.ts
 
+export const GAME_MEDIA_TYPES = ['cover', 'banner', 'icon'] as const
+export type GameMediaType = typeof GAME_MEDIA_TYPES[number]
+export type UpdateMedia = (gameId: string, type: GameMediaType, sourcePath: string | null) => Promise<string | null>
+
 export interface Game {
   // 基础
   id: string              // UUID v4

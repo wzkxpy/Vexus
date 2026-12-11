@@ -1,24 +1,32 @@
 // src/main/db/game.repo.ts
-import type { Game, NewGame } from '@/shared/types'
+import type { Game, GameMediaType, Character } from '@/shared/types'
 import type { Database } from 'better-sqlite3'
-import { rowToGame, newGameToRow, gameToRow } from './game.mapper'
+import { type PreparedGame, rowToGame, newGameToRow, gameToRow } from './game.mapper'
 
 
 export class GameRepository {
   constructor(private db: Database) {
     this.db = db
   }
-  
-add(game: NewGame): string {
-  const row = newGameToRow(game);
-  const keys = Object.keys(row); // 动态提取键名
-  const columns = keys.join(', '); // 生成列名部分: "id, original_title, ..."
-  const placeholders = keys.map(key => `@${key}`).join(', '); // 生成参数占位符"@id, @original_title, ..."
-  const sql = `INSERT INTO games (${columns}) VALUES (${placeholders})`;
-  const stmt = this.db.prepare(sql);
-  stmt.run(row);
-  return row.id;
-}
+
+  add(game: PreparedGame): string {
+    const row = newGameToRow(game)
+    const keys = Object.keys(row)
+    const placeholders = keys.map(key => `@${key}`).join(', ')
+    this.db.prepare(`INSERT INTO games (${keys.join(', ')}) VALUES (${placeholders})`).run(row)
+    return row.id
+  }
+
+  updateMediaPath(id: string, type: GameMediaType, url: string | null): boolean {
+    const column = { cover: 'cover_path', banner: 'banner_path', icon: 'icon_path' }[type]
+    return this.db.prepare(`UPDATE games SET ${column} = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .run(url, id).changes === 1
+  }
+
+  updateCharacters(id: string, characters: Character[]): boolean {
+    return this.db.prepare('UPDATE games SET characters = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+      .run(JSON.stringify(characters), id).changes === 1
+  }
 
   delete(id: string): boolean {
     const stmt = this.db.prepare(`DELETE FROM games WHERE id = ?`)

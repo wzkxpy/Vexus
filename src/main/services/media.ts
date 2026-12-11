@@ -1,168 +1,165 @@
-// src/main/services/media.ts
 import * as path from 'path'
 import * as fs from 'fs'
 import { randomUUID } from 'crypto'
-import type { Character, CharacterDraft, NewGame } from '@/shared/types';
+import { GAME_MEDIA_TYPES, type Character, type CharacterDraft, type Game, type GameMediaType, type NewGame } from '@/shared/types'
 import { downloadFile } from '../utils/file'
 import { mapWithConcurrency } from '../utils/async'
 import { app } from 'electron'
 import sharp from 'sharp'
-import { Dispatcher } from 'undici';
+import type { Dispatcher } from 'undici'
 import { logger } from '../logger'
 import { UserError } from '../utils/errors'
 
 const MEDIA_DOWNLOAD_CONCURRENCY = 3
+const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
+const avatarName = new RegExp(`^${UUID}_avatar\\.webp$`, 'i')
 
-export interface PreparedCharacterAvatars {
+// 只接受应用管理的直接子目录，拒绝 Windows 设备名、目录联接及符号链接。
+export function gameMediaDir(root: string, gameId: string) {
+  if (typeof gameId !== 'string' || !/^[a-z0-9_-]+$/.test(gameId) ||
+      /^(con|prn|aux|nul|com\d|lpt\d)$/.test(gameId)) {
+    throw new UserError('Invalid game id')
+  }
+  const dir = path.join(root, gameId)
+  for (const item of [root, dir]) {
+    if (fs.lstatSync(item, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new UserError('媒体目录不能是链接')
+    }
+  }
+  return dir
+}
+
+interface PreparedMedia {
+  media: Game['media']
   characters: Character[]
   createdPaths: string[]
+  createdDir?: string
 }
 
 export class MediaService {
   private mediaBaseDir = path.join(app.getPath('userData'), 'media')
 
-  constructor(
-    private getAgent: () => Dispatcher | undefined
-  ) {}
-  // 新增游戏时 初始化媒体资源 将游戏/角色图片下载到本地
-  async initMedia(gameId: string, media: NewGame['media'], characters: NewGame['characters']) {
-    const gameDir = path.join(this.mediaBaseDir, gameId);
-    const gameDirExisted = fs.existsSync(gameDir)
-    const tempDir = path.join(gameDir, 'temp');
-    fs.mkdirSync(tempDir, { recursive: true })
+  constructor(private getAgent: () => Dispatcher | undefined) {}
 
+  // 临时目录与目标位于同一卷，完整编码后才发布文件。只回滚本次创建的资源。
+  private async prepare(gameId: string, work: (
+    save: (type: GameMediaType | 'avatar', source: string, remote: boolean) => Promise<string>,
+    result: PreparedMedia
+  ) => Promise<void>) {
+    const dir = gameMediaDir(this.mediaBaseDir, gameId)
+    const result: PreparedMedia = { media: {}, characters: [], createdPaths: [] }
+    let temp: string | undefined
     try {
-      const downloadTasks: Array<() => Promise<string>> = []
-      for (const type of ['cover', 'banner', 'icon'] as const) {
+      if (fs.mkdirSync(dir, { recursive: true })) result.createdDir = dir
+      const staging = fs.mkdtempSync(path.join(dir, '.media-'))
+      temp = staging
+      await work(async (type, source, remote) => {
+        const id = randomUUID()
+        const name = type === 'avatar' ? `${id}_avatar.webp` : `${type}_${id}.webp`
+        const input = remote
+          ? await downloadFile(source, path.join(staging, id), this.getAgent())
+          : source
+        const output = path.join(staging, name)
+        // Windows 下 libvips 的文件缓存可能持有源文件句柄，阻止后续删除。
+        const data = await fs.promises.readFile(input)
+        await sharp(data).webp({ quality: 90 }).toFile(output)
+        const target = path.join(gameMediaDir(this.mediaBaseDir, gameId), name)
+        fs.renameSync(output, target)
+        result.createdPaths.push(target)
+        return `vexus-media://${gameId}/${name}`
+      }, result)
+      return result
+    } catch (error) {
+      for (const file of result.createdPaths) this.tryRemove(file)
+      result.createdPaths.length = 0
+      logger.error('media', 'prepare failed', { gameId, error })
+      if (error instanceof UserError) throw error
+      throw new UserError('图片处理失败，请检查图片格式、文件路径、网络或磁盘空间')
+    } finally {
+      if (temp) {
+        try {
+          fs.rmSync(temp, { recursive: true, force: true })
+        } catch (error) {
+          logger.warn('media', 'temporary cleanup failed', { gameId, error })
+        }
+      }
+      if (result.createdDir && !result.createdPaths.length) this.removeEmptyDir(result.createdDir)
+    }
+  }
+
+  prepareDownloads(gameId: string, media: NewGame['media'], characters: CharacterDraft[]) {
+    return this.prepare(gameId, async (save, result) => {
+      const tasks: Array<() => Promise<void>> = []
+      for (const type of GAME_MEDIA_TYPES) {
         const url = media[`${type}Url`]
         if (!url) continue
-        const localPath = path.join(tempDir, `${type}.jpg`)
-        downloadTasks.push(() => downloadFile(url, localPath, this.getAgent()))
+        tasks.push(async () => {
+          result.media[`${type}Path`] = await save(type, url, true)
+        })
       }
-      for (const character of characters ?? []) {
-        const avatarUrl = character.avatarUrl
-        if (!avatarUrl) continue
-        const localPath = path.join(tempDir, `${character.uuid}_avatar.jpg`)
-        downloadTasks.push(() => downloadFile(avatarUrl, localPath, this.getAgent()))
-      }
-
-      // 图片站和代理对突发连接较敏感，限制同时下载的数量。
-      await mapWithConcurrency(downloadTasks, MEDIA_DOWNLOAD_CONCURRENCY, task => task())
-
-      const files = fs.readdirSync(tempDir)
-      await mapWithConcurrency(files, MEDIA_DOWNLOAD_CONCURRENCY, async (file) => {
-        const inputPath = path.join(tempDir, file)
-        // 获取不带后缀的文件名，准备输出为 .webp
-        const fileNameNoExt = path.parse(file).name
-        const outputPath = path.join(gameDir, `${fileNameNoExt}.webp`)
-        await sharp(inputPath).webp({ quality: 90 }).toFile(outputPath)
-      })
-    } catch (error) {
-      // 只清理本次新建的目录，避免异常路径下删除已有游戏的媒体文件。
-      if (!gameDirExisted) {
-        fs.rmSync(gameDir, { recursive: true, force: true })
-      }
-      logger.error('media', 'initialize failed', { gameId, error })
-      throw new Error('下载或处理游戏图片失败，请检查网络或代理设置后重试')
-    } finally {
-      fs.rmSync(tempDir, { recursive: true, force: true })
-    }
-  }
-
-
-  // 更新媒体资源时 复制新文件到媒体目录并返回新路径 ------
-  async setMediaFromFile(gameId: string, type: 'cover' | 'banner' | 'icon', sourcePath: string
-    ): Promise<string> {
-    const gameDir = path.join(this.mediaBaseDir, gameId)
-    if (!fs.existsSync(gameDir)) fs.mkdirSync(gameDir, { recursive: true })
-
-    const targetPath = await this.getAvailableMediaPath(gameId, type)
-    await sharp(sourcePath).webp({ quality: 90 }).toFile(targetPath)
-    const fileName = path.basename(targetPath)
-    return `vexus-media://${gameId}/${fileName}`
-  } 
-
-  // 保存角色前准备头像；所有文件成功后才返回，调用方写库失败时用 createdPaths 补偿清理。
-  async prepareCharacterAvatars(
-    gameId: string,
-    characters: CharacterDraft[]
-  ): Promise<PreparedCharacterAvatars> {
-    const gameDir = path.join(this.mediaBaseDir, gameId)
-    const tempDir = path.join(gameDir, `.avatar-${randomUUID()}`)
-    fs.mkdirSync(tempDir, { recursive: true })
-    const createdPaths: string[] = []
-
-    try {
-      const prepared = await mapWithConcurrency(
-        characters,
-        MEDIA_DOWNLOAD_CONCURRENCY,
-        async (character, index) => {
-          if (character.avatarPath) {
-            return {
-              name: character.name,
-              voiceActor: character.voiceActor,
-              avatarPath: character.avatarPath
-            }
-          }
-          if (!character.avatarUrl) {
-            return {
-              name: character.name,
-              voiceActor: character.voiceActor
-            }
-          }
-
-          this.assertAvatarUrl(character.avatarUrl)
-          const sourcePath = path.join(tempDir, `${index}.image`)
-          await downloadFile(character.avatarUrl, sourcePath, this.getAgent())
-
-          const fileName = `${randomUUID()}_avatar.webp`
-          const targetPath = path.join(gameDir, fileName)
-          createdPaths.push(targetPath)
-          await sharp(sourcePath).webp({ quality: 90 }).toFile(targetPath)
-
-          return {
-            name: character.name,
-            voiceActor: character.voiceActor,
-            avatarPath: `vexus-media://${gameId}/${fileName}`
-          }
+      result.characters = characters.map(({ name, voiceActor, avatarPath, avatarUrl }) => {
+        const character: Character = { name, voiceActor, avatarPath }
+        if (!avatarPath && avatarUrl) {
+          this.assertAvatarUrl(avatarUrl)
+          tasks.push(async () => {
+            character.avatarPath = await save('avatar', avatarUrl, true)
+          })
         }
-      )
+        return character
+      })
+      // 失败时等待所有在途转换结束，再统一回滚。
+      await mapWithConcurrency(tasks, MEDIA_DOWNLOAD_CONCURRENCY, task => task())
+    })
+  }
 
-      return { characters: prepared, createdPaths }
+  prepareLocal(gameId: string, type: GameMediaType, source: string) {
+    if (typeof source !== 'string' || !path.isAbsolute(source) || !fs.statSync(source, { throwIfNoEntry: false })?.isFile()) {
+      throw new UserError('请选择有效的本地图片文件')
+    }
+    return this.prepare(gameId, async (save, result) => {
+      result.media[`${type}Path`] = await save(type, source, false)
+    })
+  }
+
+  discardPreparedMedia(result: PreparedMedia) {
+    for (const file of result.createdPaths) this.tryRemove(file)
+    if (result.createdDir) this.removeEmptyDir(result.createdDir)
+  }
+
+  private removeEmptyDir(dir: string) {
+    try {
+      fs.rmdirSync(dir)
     } catch (error) {
-      this.discardPreparedMedia(createdPaths)
-      throw error
-    } finally {
-      fs.rmSync(tempDir, { recursive: true, force: true })
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'ENOTEMPTY' && code !== 'ENOENT') logger.warn('media', 'directory cleanup failed', error)
     }
   }
 
-  discardPreparedMedia(paths: string[]) {
-    for (const filePath of paths) {
-      fs.rmSync(filePath, { force: true })
+  private tryRemove(file: string) {
+    try {
+      fs.rmSync(file, { force: true })
+    } catch (error) {
+      logger.warn('media', 'file cleanup failed', { file, error })
     }
   }
 
-  // 删除整款游戏的媒体目录；校验解析后的路径仍是 media 根目录的直接子项。
+  // 兼容首张 cover.webp 和历史递增编号，只删除本游戏、本类型的受管文件。
+  removePrevious(gameId: string, type: GameMediaType | 'avatar', url: string) {
+    const prefix = `vexus-media://${gameId}/`
+    if (!url.startsWith(prefix)) return
+    const name = url.slice(prefix.length)
+    const pattern = type === 'avatar' ? avatarName : new RegExp(`^${type}(?:_(?:[0-9]+|${UUID}))?\\.webp$`)
+    if (!pattern.test(name)) return
+    try {
+      this.tryRemove(path.join(gameMediaDir(this.mediaBaseDir, gameId), name))
+    } catch (error) {
+      logger.warn('media', 'unsafe cleanup path', { gameId, error })
+    }
+  }
+
   deleteGameMedia(gameId: string) {
-    const mediaRoot = path.resolve(this.mediaBaseDir)
-    const gameDir = path.resolve(mediaRoot, gameId)
-    if (path.dirname(gameDir) !== mediaRoot) {
-      throw new Error('Invalid game id')
-    }
-    fs.rmSync(gameDir, { recursive: true, force: true })
+    fs.rmSync(gameMediaDir(this.mediaBaseDir, gameId), { recursive: true, force: true })
   }
-
-  cleanupUnusedCharacterAvatars(gameId: string, previous: Character[], next: Character[]) {
-    const retained = new Set(next.map(character => character.avatarPath).filter(Boolean))
-    for (const character of previous) {
-      if (!character.avatarPath || retained.has(character.avatarPath)) continue
-      const filePath = this.resolveCharacterAvatarPath(gameId, character.avatarPath)
-      if (filePath) fs.rmSync(filePath, { force: true })
-    }
-  }
-
-  // --------- private -------------
 
   private assertAvatarUrl(value: string) {
     let url: URL
@@ -179,35 +176,4 @@ export class MediaService {
       throw new UserError('无效的角色头像地址')
     }
   }
-
-  private resolveCharacterAvatarPath(gameId: string, mediaPath: string) {
-    const prefix = `vexus-media://${gameId}/`
-    if (!mediaPath.startsWith(prefix)) return undefined
-
-    const fileName = mediaPath.slice(prefix.length)
-    if (fileName !== path.basename(fileName) || !fileName.endsWith('_avatar.webp')) {
-      return undefined
-    }
-    return path.join(this.mediaBaseDir, gameId, fileName)
-  }
-
-  private async getAvailableMediaPath(gameId: string, type: string): Promise<string> {
-    const gameDir = path.join(this.mediaBaseDir, gameId)
-    const base = path.join(gameDir, `${type}.webp`)
-    if (!fs.existsSync(base)) {
-        return base
-    }
-    // cover_2.webp, cover_3.webp ...
-    let index = 2
-    while (true) {
-      const candidate = path.join(gameDir, `${type}_${index}.webp`)
-      if (!fs.existsSync(candidate)) {
-        return candidate
-      }
-      index++
-    }
-  }
-
-
 }
-

@@ -1,7 +1,9 @@
 // src/main/database/game.mapper.ts
 import type { Game, NewGame } from '@/shared/types'
 
-export function newGameToRow(game: NewGame) { // add
+export type PreparedGame = Omit<NewGame, 'media' | 'characters'> & Pick<Game, 'media' | 'characters'>
+
+export function newGameToRow(game: PreparedGame) { // add
   return {
     id: game.id as string,
     // 名称 & 简介
@@ -28,9 +30,9 @@ export function newGameToRow(game: NewGame) { // add
     steam_id: game.externalIds.steamId ?? null,
 
     // 媒体路径
-    cover_path: game.media.coverUrl ? `vexus-media://${game.id}/cover.webp` : null,
-    banner_path: game.media.bannerUrl ? `vexus-media://${game.id}/banner.webp` : null,
-    icon_path: game.media.iconUrl ? `vexus-media://${game.id}/icon.webp` : null,
+    cover_path: game.media.coverPath ?? null,
+    banner_path: game.media.bannerPath ?? null,
+    icon_path: game.media.iconPath ?? null,
 
     // Staff
     planner: game.staff.planner ?? null,
@@ -39,23 +41,14 @@ export function newGameToRow(game: NewGame) { // add
     music: game.staff.music ?? null,
 
     // 角色信息
-    characters: game.characters
-      ? JSON.stringify(
-          game.characters.map(c => ({
-            name: c.name,
-            voiceActor: c.voiceActor,
-            avatarPath: c.avatarUrl
-              ? `vexus-media://${game.id}/${c.uuid}_avatar.webp`
-              : undefined
-          }))
-        )
-      : null,
+    characters: game.characters ? JSON.stringify(game.characters) : null,
 
     // 设置项
     nsfw: game.settings?.nsfw ? 1 : 0
   }
 }
 
+// 普通编辑不写回媒体和角色，避免旧快照恢复已删除的文件引用。
 export function gameToRow(game: Game) { // update
   return {
     id: game.id as string,
@@ -89,18 +82,11 @@ export function gameToRow(game: Game) { // update
     // 安装路径
     exe_path: game.exePath ?? null,
 
-    cover_path: game.media.coverPath ?? null,
-    banner_path: game.media.bannerPath ?? null,
-    icon_path: game.media.iconPath ?? null,
-
     // Staff
     planner: game.staff.planner ?? null,
     scenario: game.staff.scenario ?? null,
     artist: game.staff.artist ?? null,
     music: game.staff.music ?? null,
-
-    // 角色信息
-    characters: game.characters ? JSON.stringify(game.characters) : null,
 
     // 个人记录
     last_run_at: game.record.lastRunAt ?? null,

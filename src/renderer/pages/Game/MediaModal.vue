@@ -11,6 +11,8 @@
           <CloseButton @click="close" />
         </div>
 
+        <p v-if="pending" class="media-status" role="status">正在保存图片…</p>
+        <p v-else-if="errorMessage" class="media-status" role="alert">{{ errorMessage }}</p>
         <!-- Body -->
         <div class="modal-body">
           <!-- Cover -->
@@ -39,14 +41,14 @@
                 @change="onSelectFile($event, 'cover')"
               />
 
-              <button class="btn primary" @click="pickFile('cover')">
+              <button class="btn primary" :disabled="pending" @click="pickFile('cover')">
                 上传图片
               </button>
 
               <button
                 class="btn ghost"
-                :disabled="!mediaData.coverPath"
-                @click="removeImage('cover')"
+                :disabled="pending || !mediaData.coverPath"
+                @click="saveImage('cover')"
               >
                 移除
               </button>
@@ -80,14 +82,14 @@
                 @change="onSelectFile($event, 'banner')"
               />
 
-              <button class="btn primary" @click="pickFile('banner')">
+              <button class="btn primary" :disabled="pending" @click="pickFile('banner')">
                 上传图片
               </button>
 
               <button
                 class="btn ghost"
-                :disabled="!mediaData.bannerPath"
-                @click="removeImage('banner')"
+                :disabled="pending || !mediaData.bannerPath"
+                @click="saveImage('banner')"
               >
                 移除
               </button>
@@ -105,29 +107,26 @@
 
 <script setup lang="ts">
 import CloseButton from '@/renderer/components/CloseButton.vue'
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useGameStore } from '@/renderer/stores/game.store'
-import { useGameActions } from '@/renderer/composables/useGameActions'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
 const gameStore = useGameStore()
-const gameActions = useGameActions()
 const game = computed(() => {
   const id = route.params.id as string
   return gameStore.getGameById(id)
 })
 const emit = defineEmits(['close'])
-const mediaData = reactive({
-  coverPath: '',
-  bannerPath: ''
-})
+const mediaData = computed(() => game.value?.media ?? {})
+const pending = ref(false)
+const errorMessage = ref('')
 
 const coverInputRef = ref<HTMLInputElement | null>(null)
 const bannerInputRef = ref<HTMLInputElement | null>(null)
 
 function close() {
-  emit('close')
+  if (!pending.value) emit('close')
 }
 
 function pickFile(type: 'cover' | 'banner') {
@@ -135,38 +134,28 @@ function pickFile(type: 'cover' | 'banner') {
   else bannerInputRef.value?.click()
 }
 
-async function onSelectFile(
-  e: Event,
-  type: 'cover' | 'banner'
-) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const url = URL.createObjectURL(file) // 临时URL,仅用于预览
-  if (type === 'cover') {
-    mediaData.coverPath = url
-  } else {
-    mediaData.bannerPath = url
-  }
-  const sourcePath = await window.fileAPI.getFilePath(file)
-
-  gameActions.updateMedia(game.value!, type, sourcePath)
+function onSelectFile(event: Event, type: 'cover' | 'banner') {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void saveImage(type, file)
 }
 
-// 点击移除媒体资源
-function removeImage(type: 'cover' | 'banner') {
-  if (type === 'cover') {
-    mediaData.coverPath = ''
-  } else {
-    mediaData.bannerPath = ''
+async function saveImage(type: 'cover' | 'banner', file?: File) {
+  if (pending.value || !game.value) return
+  pending.value = true
+  errorMessage.value = ''
+  try {
+    const source = file ? window.fileAPI.getFilePath(file) : null
+    if (file && !source) throw new Error('无法读取图片路径')
+    await gameStore.updateMedia(game.value.id, type, source)
+  } catch (error) {
+    const message = error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : ''
+    errorMessage.value = message || '图片保存失败，请重试'
+  } finally {
+    pending.value = false
   }
-  gameActions.removeMedia(game.value!, type)
 }
-
-// 启动时预览当前游戏的媒体资源
-onMounted(() => {
-  mediaData.bannerPath = game.value?.media?.bannerPath || ''
-  mediaData.coverPath = game.value?.media?.coverPath || ''
-})
 </script>
 
 <style scoped>
@@ -208,7 +197,14 @@ onMounted(() => {
   font-size: 14px;
 }
 
+.media-status {
+  margin: 12px 28px 0;
+  overflow-wrap: anywhere;
+  color: var(--theme-text);
+}
+
 .modal-body {
+  flex-wrap: wrap;
   padding: 24px 28px;
   display: flex;
   justify-content: center;
@@ -216,6 +212,8 @@ onMounted(() => {
 }
 
 .media-section {
+  min-width: 0;
+  max-width: 100%;
   background: var(--theme-field);
   border: 1px solid var(--theme-divider);
   border-radius: 16px;
@@ -241,6 +239,7 @@ onMounted(() => {
 }
 
 .preview-card {
+  max-width: 100%;
   border-radius: 14px;
   overflow: hidden;
   background: var(--theme-surface-muted);
@@ -272,6 +271,7 @@ onMounted(() => {
 }
 
 .action-row {
+  flex-wrap: wrap;
   margin-top: 14px;
   display: flex;
   gap: 12px;

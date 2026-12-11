@@ -6,7 +6,7 @@ import Database from 'better-sqlite3'
 import { initDatabase } from './database/index'
 import { GameRepository } from './database/game.repo'
 import { GameService } from './database/game.service'
-import { MediaService } from './services/media'
+import { gameMediaDir, MediaService } from './services/media'
 import * as fs from 'fs'
 import * as path from 'path'
 import { SessionService } from './database/session.service';
@@ -196,12 +196,12 @@ async function bootstrap() {
   const mediaDir = path.join(app.getPath('userData'), 'media')
   protocol.handle('vexus-media', async (request) => {
     const relativePath = request.url.replace('vexus-media://', '')
-    const filePath = path.resolve(mediaDir, relativePath)
-    // 校验解析后的路径，阻止 ../ 逃逸出媒体目录
-    if (!filePath.startsWith(mediaDir + path.sep)) {
-      return new Response(null, { status: 404 })
-    }
     try {
+      const [gameId, fileName, ...extra] = relativePath.split('/')
+      if (extra.length || !fileName || !/^[a-z0-9_-]+\.webp$/i.test(fileName)) return new Response(null, { status: 404 })
+      const filePath = path.join(gameMediaDir(mediaDir, gameId), fileName)
+      // 不跟随链接，也不对外提供暂存目录中的文件。
+      if (!(await fs.promises.lstat(filePath)).isFile()) return new Response(null, { status: 404 })
       return new Response(await fs.promises.readFile(filePath), {
         headers: {
           'Content-Type': 'image/webp',

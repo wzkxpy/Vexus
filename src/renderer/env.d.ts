@@ -4,6 +4,7 @@
 export {}
 import type {
   AppInfo,
+  UpdateMedia,
   BackupExportResult,
   BackupProgress,
   CharacterDraft,
@@ -43,7 +44,7 @@ declare global {
       deleteGame: (id: string) => Promise<boolean>
       updateGame: (game: Game) => Promise<void>
       updateCharacters: (gameId: string, characters: CharacterDraft[]) => Promise<Game>
-      updateMedia: (gameId: string, type: 'cover' | 'banner' | 'icon', sourcePath: string) => Promise<string>
+      updateMedia: UpdateMedia
       renameSeries: (oldName: string, newName: string) => Promise<void>
       deleteSeries: (name: string) => Promise<void>
 
@@ -67,7 +68,7 @@ declare global {
     },
 
     fileAPI: {
-      getFilePath: (file: File) => Promise<string>
+      getFilePath: (file: File) => string
       openFolder: (exePath: string) => Promise<{success: boolean}>
     },
 

@@ -1,6 +1,7 @@
 // src/preload/index.ts
 import type {
   AppInfo,
+  UpdateMedia,
   BackupExportResult,
   BackupProgress,
   CharacterDraft,
@@ -28,6 +29,9 @@ contextBridge.exposeInMainWorld('windowAPI', {
   close: () => ipcRenderer.send('window:close'),
 })
 
+const updateMedia: UpdateMedia = (gameId, type, sourcePath) =>
+  ipcRenderer.invoke('updateMedia', gameId, type, sourcePath)
+
 // 数据库相关 API
 contextBridge.exposeInMainWorld('databaseAPI', {
   getGame: (id: string): Promise<Game | null> => ipcRenderer.invoke('getGame', id),
@@ -37,8 +41,7 @@ contextBridge.exposeInMainWorld('databaseAPI', {
   updateGame: (game: Game): Promise<void> => ipcRenderer.invoke('updateGame', game),
   updateCharacters: (gameId: string, characters: CharacterDraft[]): Promise<Game> =>
     ipcRenderer.invoke('updateCharacters', gameId, characters),
-  updateMedia: (gameId: string, type: 'cover' | 'banner' | 'icon', sourcePath: string):
-   Promise<void> => ipcRenderer.invoke('updateMedia', gameId, type, sourcePath),
+  updateMedia,
   renameSeries: (oldName: string, newName: string): Promise<void> =>
     ipcRenderer.invoke('renameSeries', oldName, newName),
   deleteSeries: (name: string): Promise<void> =>

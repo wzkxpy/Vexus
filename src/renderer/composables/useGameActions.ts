@@ -85,28 +85,6 @@ export function useGameActions() {
     }
   }
 
-  // 更新游戏媒体资源
-  // 本地上传
-  const updateMedia = async (game: Game, type: 'cover' | 'banner', filePath: string) => {
-    await gameStore.updateMedia(game.id, type, filePath)
-  }
-
-  // 后续可以增加更多媒体资源更新方式：
-  // 网络图片 URL
-  // 剪贴板获取
-  // 都要下载到本地特定位置，并更新游戏数据中的路径
-
-  // 移除
-  const removeMedia = async (game: Game, type: 'cover' | 'banner') => {
-    const field = `${type}Path` as keyof Game['media']
-    await gameStore.updateGame(game.id, {
-      media: {
-        ...game.media,
-        [field]: ''
-      }
-    })
-  }
-
   // 修改 split index
   const updateTitleSplit = async (gameId: string, titleSplit: TitleSplit) => {
     await gameStore.updateGame(gameId, {
@@ -156,8 +134,6 @@ export function useGameActions() {
     stopGame,
     removeGame,
     browseFolder,
-    updateMedia,
-    removeMedia,
     updateTitleSplit,
     updatePlayStatus,
     toggleNSFW,

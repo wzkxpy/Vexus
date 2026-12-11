@@ -1,7 +1,7 @@
 // src/renderer/stores/game.store.ts
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { CharacterDraft, Game, NewGame, GameSortType } from '@/shared/types'
+import type { CharacterDraft, Game, NewGame, GameSortType, GameMediaType } from '@/shared/types'
 
 
 
@@ -111,7 +111,7 @@ export const useGameStore = defineStore('game', () => {
     try {
       await window.databaseAPI.updateGame(JSON.parse(JSON.stringify(game)))
     } catch (error) {
-      Object.assign(game, snapshot)
+      Object.assign(game, snapshot, { media: game.media, characters: game.characters })
       throw error
     }
   }
@@ -128,14 +128,11 @@ export const useGameStore = defineStore('game', () => {
     return updated
   }
 
-  // 更新媒体资源文件，并刷新游戏数据到状态
-  const updateMedia = async (gameId: string, type: 'cover' | 'banner', sourcePath: string) => {    
-    const savedpath = await window.databaseAPI.updateMedia(gameId, type, sourcePath)
+  // 只展示已经写库的 URL，失败时保留原来的预览。
+  const updateMedia = async (gameId: string, type: GameMediaType, sourcePath: string | null) => {
+    const savedPath = await window.databaseAPI.updateMedia(gameId, type, sourcePath)
     const game = gameMap.value.get(gameId)
-    if (!game) return
-    const field = `${type}Path` as keyof Game['media']
-    if (!game.media) game.media = {}
-    game.media[field] = savedpath
+    if (game) game.media[`${type}Path`] = savedPath ?? undefined
   }
 
   // 添加新游戏时进行重复检测
