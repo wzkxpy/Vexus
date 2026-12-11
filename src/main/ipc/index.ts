@@ -7,9 +7,9 @@ import type { IpcMainInvokeEvent } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
 import { GameService } from '../database/game.service'
-import { SessionService } from '../database/session.service'
+import { SessionOverlapError, SessionService } from '../database/session.service'
 import { Game, NewGame, Route, RouteStatus, RouteTree, Session, GAME_METADATA_SECTIONS } from '@/shared/types'
-import type { GameMediaType, AppInfo, BackupExportResult, GameMetadataSection, ProviderSource } from '@/shared/types'
+import type { GameMediaType, AppInfo, BackupExportResult, GameMetadataSection, ProviderSource, SessionSaveResult } from '@/shared/types'
 import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
@@ -195,14 +195,21 @@ export function registerDBIPC(
   handle('getGameSessions', (_, gameid: string) => {
     return sessionService.getGameSessions(gameid)
   })
-  handle('addSession', (_, session: Session) => {
-    return sessionService.addSession(session)
-  })
+  for (const channel of ['addSession', 'updateSession'] as const) {
+    handle(channel, (_, session: Session): SessionSaveResult => {
+      try {
+        sessionService[channel](session)
+        return { success: true }
+      } catch (error) {
+        // 手动保存发生冲突时直接返回校验结果，避免 Electron 再次打印异常堆栈。
+        if (!(error instanceof SessionOverlapError)) throw error
+        logger.warn('ipc', '游玩记录时间重叠', { channel, gameId: session.gameId, sessionId: session.id })
+        return { success: false, message: error.message }
+      }
+    })
+  }
   handle('deleteSession', (_, id: string) => {
     return sessionService.deleteSession(id)
-  })
-  handle('updateSession', (_, session: Session) =>{
-    return sessionService.updateSession(session)
   })
   handle('importSessions', (_, gameId: string, text: string) => {
     return sessionImportService.import(gameId, text)
@@ -291,14 +298,18 @@ export function registerProviderIPC(gameService: GameService) {
     if (typeof keyword !== 'string') {
       throw new UserError('Invalid search request')
     }
-    return await searchGames(provider, keyword)
+    const results = await searchGames(provider, keyword)
+    if (!results.length) logger.warn('ipc', '按名称搜索无结果', { source: provider, keyword: clipText(keyword) })
+    return results
   })
   handle('fetchGame', async (_, source: unknown, subjectId: unknown) => {
     const provider = requireProviderSource(source)
     if (typeof subjectId !== 'string' || !subjectId.trim()) {
       throw new UserError('Invalid game lookup request')
     }
-    return await fetchGame(provider, subjectId)
+    const result = await fetchGame(provider, subjectId)
+    if (!result) logger.warn('ipc', '按 ID 搜索无结果', { source: provider, sourceId: clipText(subjectId) })
+    return result
   })
   handle('buildGame', async (_, source: unknown, sourceId: unknown) => {
     const provider = requireProviderSource(source)

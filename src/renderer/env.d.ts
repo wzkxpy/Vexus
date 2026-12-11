@@ -10,6 +10,7 @@ import type {
   CharacterDraft,
   ExternalScoreFetchResult,
   Game,
+  LaunchGameResult,
   GameCandidate,
   GameMetadataSection,
   NewGame,
@@ -21,6 +22,8 @@ import type {
   RouteStatus,
   RouteTree,
   Session,
+  SessionImportResult,
+  SessionSaveResult,
   Settings
 } from '@/shared/types'
 
@@ -49,10 +52,10 @@ declare global {
       deleteSeries: (name: string) => Promise<void>
 
       getGameSessions: (gameid: string) => Promise<Session[]>
-      addSession: (session: Session) => Promise<void>
+      addSession: (session: Session) => Promise<SessionSaveResult>
       deleteSession: (id: string) => Promise<void>
-      updateSession: (session: Session) => Promise<void>
-      importSessions: (gameId: string, text: string) => Promise<void>
+      updateSession: (session: Session) => Promise<SessionSaveResult>
+      importSessions: (gameId: string, text: string) => Promise<SessionImportResult>
       assignTagToRoute: (gameId: string, tag: string, routeId: string) => Promise<void>
       getPlaytimeGlobals: () => Promise<PlaytimeGlobals>
       getPlaytimeRange: (
@@ -81,7 +84,7 @@ declare global {
     },
 
     launchAPI: {
-      launchGame: (gameId: string, exePath: string) => Promise<{success: boolean}>
+      launchGame: (gameId: string, exePath: string) => Promise<LaunchGameResult>
       stopGame: (gameId: string, exePath: string) => Promise<{success: boolean}>
     },
 
@@ -97,7 +100,7 @@ declare global {
     
     providerAPI: {
       searchGames: (source: ProviderSource, keyword: string) => Promise<GameCandidate[]>
-      fetchGame: (source: ProviderSource, subjectId: string) => Promise<GameCandidate>
+      fetchGame: (source: ProviderSource, subjectId: string) => Promise<GameCandidate | null>
       buildGame: (source: ProviderSource, sourceId: string) => Promise<NewGame>
       fetchGameSection: (gameId: string, section: GameMetadataSection, source: ProviderSource) => Promise<ProviderSectionResult>
       fetchGameScores: (gameId: string) => Promise<ExternalScoreFetchResult>

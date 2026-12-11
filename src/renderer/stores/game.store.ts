@@ -68,8 +68,8 @@ export const useGameStore = defineStore('game', () => {
 
   // 添加游戏到数据库，并刷新到状态
   const addGame = async (game: NewGame) => {
-    if (isDuplicateGame(game)) {
-      throw new Error('Duplicate game found')
+    if (game.externalIds.bgmId && bangumiIds.value.has(game.externalIds.bgmId)) {
+      throw new Error('这款 Bangumi 游戏已在游戏库中。')
     }
     const id = await window.databaseAPI.addGame(game)
     await refreshGame(id)
@@ -135,13 +135,10 @@ export const useGameStore = defineStore('game', () => {
     if (game) game.media[`${type}Path`] = savedPath ?? undefined
   }
 
-  // 添加新游戏时进行重复检测
-  const isDuplicateGame = (newGame: NewGame) => {
-    const bgmId = newGame.externalIds.bgmId
-    // VNDB 会合并版本，同一条目可能对应多个本地版本，不能按 vndbId 判重。
-    if (!bgmId) return false
-    return games.value.some(g => g.externalIds.bgmId === bgmId)
-  }
+  // Bangumi 条目按 ID 判重；同一 VNDB 条目可以对应多个本地版本。
+  const bangumiIds = computed(() => new Set(games.value.flatMap(game =>
+    game.externalIds.bgmId ? [game.externalIds.bgmId] : []
+  )))
 
   // 修改排序方式，并保存到全局设置
   const setSortType = async (type: GameSortType) => {
@@ -207,6 +204,7 @@ export const useGameStore = defineStore('game', () => {
 
   return {
     games,
+    bangumiIds,
     updateMedia,
     sortType,
     sortOrder,

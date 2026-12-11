@@ -1,5 +1,5 @@
 // src/main/providers/manager.ts
-import { BangumiClient } from './bangumi/client'
+import { BangumiApiError, BangumiClient } from './bangumi/client'
 import type {
   ExternalScoreFetchResult,
   ExternalScoreKey,
@@ -85,7 +85,7 @@ export async function searchGames(source: string, keyword: string): Promise<Game
 }
 
 // 根据 ID 获取游戏，返回单个候选
-export async function fetchGame(source: string, subjectId: string): Promise<GameCandidate> {
+export async function fetchGame(source: string, subjectId: string): Promise<GameCandidate | null> {
   const provider = requireSource(source)
   const id = subjectId.trim()
   if (!id) throw new UserError('请输入数据源 ID')
@@ -94,17 +94,25 @@ export async function fetchGame(source: string, subjectId: string): Promise<Game
     if (!/^\d+$/.test(id)) {
       throw new UserError('Bangumi ID 应为纯数字')
     }
-    const subject = await createBangumiClient().getSubject(id)
-    return bangumiToSearchResult(subject)
+    try {
+      const subject = await createBangumiClient().getSubject(id)
+      return bangumiToSearchResult(subject)
+    } catch (error) {
+      // 只有按 ID 查询时，404 才表示搜索未命中。
+      if (error instanceof BangumiApiError && error.status === 404) return null
+      throw error
+    }
   }
 
   const normalizedId = normalizeVndbId(id)
   try {
     const vn = await createVndbClient().getVn(normalizedId, VNDB_FIELDS.search)
-    if (!vn) throw new UserError(`未找到 VNDB ID ${normalizedId} 对应的条目`)
-    return vndbToSearchResult(vn)
+    return vn ? vndbToSearchResult(vn) : null
   } catch (error) {
-    throw mapVndbIdError(error)
+    // VNDB 对越界 ID 返回过滤值错误，对普通未命中则返回空列表。
+    if (error instanceof VndbApiError && error.status === 400 &&
+        error.message === "Invalid 'id' filter: Invalid value.") return null
+    throw mapVndbError(error)
   }
 }
 

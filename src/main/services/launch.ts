@@ -5,6 +5,7 @@ import * as path from 'path'
 import { shell } from 'electron'
 import { GameMonitor } from './monitor'
 import { container } from '../container'
+import type { LaunchGameResult } from '@/shared/types'
 import type { SessionService } from '../database/session.service'
 import type { RouteRepository } from '../database/route.repo'
 import type { GameService } from '../database/game.service'
@@ -47,9 +48,23 @@ export async function launchGame(gameId: string, exePath: string) {
   }
 }
 
-async function startGame(gameId: string, exePath: string) {
-  if (!fs.existsSync(exePath)) {
-    throw new UserError('Exe file is not exist')
+function missingExecutable(gameId: string, exePath: string): LaunchGameResult {
+  // 可恢复的路径失效直接返回给界面，避免 Electron 再记录一次 IPC 异常堆栈。
+  logger.warn('launch', '找不到游戏启动程序', { gameId, exePath })
+  return { success: false, reason: 'missing-executable' }
+}
+
+function isMissingPath(error: unknown) {
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  return code === 'ENOENT' || code === 'ENOTDIR'
+}
+
+async function startGame(gameId: string, exePath: string): Promise<LaunchGameResult> {
+  try {
+    if (!fs.statSync(exePath).isFile()) return missingExecutable(gameId, exePath)
+  } catch (error) {
+    if (isMissingPath(error)) return missingExecutable(gameId, exePath)
+    throw new UserError('无法访问游戏启动程序，请检查文件权限')
   }
   cancelMagpieTrigger()
   // Magpie 必须在游戏前启动，避免它初始化窗口时抢走游戏焦点；失败不影响游戏启动。
@@ -70,6 +85,7 @@ async function startGame(gameId: string, exePath: string) {
     })
   } catch (error) {
     // Windows 对无效可执行文件会在 spawn 调用内同步抛错，而不是触发 error 事件。
+    if (isMissingPath(error)) return missingExecutable(gameId, exePath)
     logger.warn('launch', 'spawn failed', { gameId, exePath, error })
     throw new UserError('启动游戏失败，请检查程序路径或权限')
   }
@@ -77,22 +93,23 @@ async function startGame(gameId: string, exePath: string) {
 
   // 'error' 是异步事件；不接住会变成全局未捕获异常并退出应用。
   let spawned = false
-  await new Promise<void>((resolve, reject) => {
-    child.once('spawn', () => {
-      spawned = true
-      resolve()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.once('spawn', () => {
+        spawned = true
+        resolve()
+      })
+      child.on('error', error => {
+        if (spawned) logger.warn('launch', 'process error after start', { gameId, pid: child.pid, error })
+        else reject(error)
+      })
     })
-    child.on('error', error => {
-      if (spawned) {
-        logger.warn('launch', 'process error after start', { gameId, pid: child.pid, error })
-        return
-      }
-      logger.warn('launch', 'spawn failed', { gameId, exePath, error })
-      reject(error)
-    })
-  }).catch(() => {
+  } catch (error) {
+    // 检查路径到实际启动之间，程序也可能被移动。
+    if (isMissingPath(error)) return missingExecutable(gameId, exePath)
+    logger.warn('launch', 'spawn failed', { gameId, exePath, error })
     throw new UserError('启动游戏失败，请检查程序路径或权限')
-  })
+  }
 
   const pid = child.pid
   if (!pid) {

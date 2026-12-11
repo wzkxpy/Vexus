@@ -30,7 +30,8 @@ export const useSessionStore = defineStore('session', {
     },
 
     async addSession(session: Session) {
-      await window.databaseAPI.addSession(session)
+      const result = await window.databaseAPI.addSession(session)
+      if (!result.success) return result
       if (!this.sessionsByGame[session.gameId]) {
         this.sessionsByGame[session.gameId] = []
       }
@@ -43,6 +44,7 @@ export const useSessionStore = defineStore('session', {
         list.splice(index, 0, session)
       }
       await useRouteStore().refreshGameRoutes(session.gameId)
+      return result
     },
 
     async deleteSession(id: string, gameId: string) {
@@ -54,14 +56,16 @@ export const useSessionStore = defineStore('session', {
     },
 
     async updateSession(session: Session) {
-      await window.databaseAPI.updateSession(session)
+      const result = await window.databaseAPI.updateSession(session)
+      if (!result.success) return result
       const list = this.sessionsByGame[session.gameId]
-      if (!list) return
+      if (!list) return result
       const index = list.findIndex(s => s.id === session.id)
       if (index !== -1) {
         list[index] = session
       }
       await useRouteStore().refreshGameRoutes(session.gameId)
+      return result
     },
 
     // 将同一标签下的待绑定记录批量关联到线路
@@ -75,11 +79,13 @@ export const useSessionStore = defineStore('session', {
 
     // 单个游戏覆盖导入 session
     async importSessions(gameId: string, text: string) {
-      await window.databaseAPI.importSessions(gameId, text)
+      const result = await window.databaseAPI.importSessions(gameId, text)
+      if (!result.success) return result
       const sessions = await window.databaseAPI.getGameSessions(gameId)
       this.sessionsByGame[gameId] = sessions
       this.loadedGames.add(gameId)
       await useRouteStore().refreshGameRoutes(gameId)
+      return result
     },
 
   }

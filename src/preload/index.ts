@@ -7,6 +7,7 @@ import type {
   CharacterDraft,
   ExternalScoreFetchResult,
   Game,
+  LaunchGameResult,
   GameCandidate,
   GameMetadataSection,
   NewGame,
@@ -18,6 +19,8 @@ import type {
   RouteStatus,
   RouteTree,
   Session,
+  SessionImportResult,
+  SessionSaveResult,
   Settings
 } from '@/shared/types'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
@@ -48,10 +51,10 @@ contextBridge.exposeInMainWorld('databaseAPI', {
     ipcRenderer.invoke('deleteSeries', name),
 
   getGameSessions: (gameid: string): Promise<Session[]> => ipcRenderer.invoke('getGameSessions', gameid),
-  addSession: (session: Session): Promise<void> => ipcRenderer.invoke('addSession', session),
+  addSession: (session: Session): Promise<SessionSaveResult> => ipcRenderer.invoke('addSession', session),
   deleteSession: (id: string): Promise<void> => ipcRenderer.invoke('deleteSession', id),
-  updateSession: (session: Session): Promise<void> => ipcRenderer.invoke('updateSession', session),
-  importSessions: (gameId: string, text: string): Promise<void> =>
+  updateSession: (session: Session): Promise<SessionSaveResult> => ipcRenderer.invoke('updateSession', session),
+  importSessions: (gameId: string, text: string): Promise<SessionImportResult> =>
     ipcRenderer.invoke('importSessions', gameId, text),
   assignTagToRoute: (gameId: string, tag: string, routeId: string): Promise<void> =>
     ipcRenderer.invoke('assignTagToRoute', gameId, tag, routeId),
@@ -79,7 +82,7 @@ contextBridge.exposeInMainWorld('databaseAPI', {
 
 // 启动游戏 API
 contextBridge.exposeInMainWorld('launchAPI', {
-  launchGame: (gameId: string, exePath: string) => ipcRenderer.invoke('launchGame', gameId, exePath),
+  launchGame: (gameId: string, exePath: string): Promise<LaunchGameResult> => ipcRenderer.invoke('launchGame', gameId, exePath),
   stopGame: (gameId: string, exePath: string) => ipcRenderer.invoke('stopGame', gameId, exePath),
 })
 
@@ -121,7 +124,7 @@ contextBridge.exposeInMainWorld('settingsAPI', {
 contextBridge.exposeInMainWorld('providerAPI', {
   searchGames: (source: ProviderSource, keyword: string): Promise<GameCandidate[]> =>
     ipcRenderer.invoke('searchGames', source, keyword),
-  fetchGame: (source: ProviderSource, subjectId: string): Promise<GameCandidate> =>
+  fetchGame: (source: ProviderSource, subjectId: string): Promise<GameCandidate | null> =>
     ipcRenderer.invoke('fetchGame', source, subjectId),
   buildGame: (source: ProviderSource, sourceId: string): Promise<NewGame> =>
     ipcRenderer.invoke('buildGame', source, sourceId),

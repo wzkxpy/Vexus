@@ -7,6 +7,12 @@ import { getUserAgent } from '../../utils/userAgent'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
+export class BangumiApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
 export class BangumiClient {
   private static readonly BASE_URL = 'https://api.bgm.tv'
   private accessToken?: string
@@ -45,7 +51,7 @@ export class BangumiClient {
         })
         if (!res.ok) {
           const text = await res.text()
-          throw new Error(`${errorPrefix} ${res.status}: ${text}`)
+          throw new BangumiApiError(res.status, `${errorPrefix} ${res.status}: ${text}`)
         }
         return await res.json() as T
       },

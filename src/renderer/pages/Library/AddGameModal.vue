@@ -85,11 +85,11 @@
 
                 <button
                   class="add-btn"
-                  :disabled="savingId === item.sourceId"
+                  :disabled="isAdded(item) || savingId === item.sourceId"
                   @click="handleAddGame(item)"
                 >
                   {{
-                    addedIds.has(item.sourceId)
+                    isAdded(item)
                       ? '已添加'
                       : savingId === item.sourceId
                       ? '添加中...'
@@ -127,11 +127,11 @@
 
               <button
                 class="add-btn"
-                :disabled="savingId === result.sourceId"
+                :disabled="isAdded(result) || savingId === result.sourceId"
                 @click="handleAddGame(result)"
               >
                 {{
-                  addedIds.has(result.sourceId)
+                  isAdded(result)
                     ? '已添加'
                     : savingId === result.sourceId
                     ? '添加中...'
@@ -143,7 +143,7 @@
 
           <!-- empty -->
           <template v-else>
-            <div class="empty-state">搜索结果将在此显示</div>
+            <div class="empty-state" role="status">{{ emptyMessage || '搜索结果将在此显示' }}</div>
           </template>
         </div>
 
@@ -156,9 +156,12 @@
 <script setup lang="ts">
 import CloseButton from '@/renderer/components/CloseButton.vue'
 import { computed, ref, watch } from 'vue'
+import { useUIStore } from '@/renderer/stores/ui.store'
 import { useGameStore } from '@/renderer/stores/game.store'
 import type { GameCandidate, ProviderSource } from '@/shared/types'
+import { normalizeVndbId } from '@/shared/utils/vndb'
 
+const { showError } = useUIStore()
 const gameStore = useGameStore()
 
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -173,20 +176,32 @@ const query = ref('') // 搜索输入框绑定的文本
 
 const loading = ref(false) // 是否正在加载数据
 const error = ref<string | null>(null) // 错误信息
+const emptyMessage = ref('')
+let searchVersion = 0
 
 const result = ref<GameCandidate | null>(null) // ID 搜索的结果（单个游戏）
 const results = ref<GameCandidate[]>([]) // 名称搜索的结果（可能有多个游戏）
 
 const savingId = ref<string | null>(null) // 正在添加的游戏的 sourceId，用于禁用对应的添加按钮
-const addedIds = ref(new Set<string>()) //  已经添加的游戏的 sourceId 集合，用于显示已添加状态
+const addedVndbIds = ref(new Set<string>())
+
+function isAdded(item: GameCandidate) {
+  return item.source === 'bangumi'
+    ? gameStore.bangumiIds.has(item.sourceId)
+    : addedVndbIds.value.has(item.sourceId)
+}
 
 // 切换数据源后旧结果不再有对应 ID，必须清空，避免用 Bangumi ID 去请求 VNDB。
 watch(source, () => {
+  // 切回同一数据源时，先前的请求也不能覆盖当前搜索。
+  searchVersion++
+  loading.value = false
+  emptyMessage.value = ''
   result.value = null
   results.value = []
   error.value = null
   savingId.value = null
-  addedIds.value = new Set()
+  addedVndbIds.value.clear()
 })
 
 const placeholder = computed(() => {
@@ -206,11 +221,13 @@ function getErrorMessage(error: unknown) {
 // 点击或回车搜索
 async function handleSearch() {
   const q = query.value.trim()
-  if (!q) return
+  if (!q || loading.value) return
 
   const provider = source.value
+  const version = ++searchVersion
 
   loading.value = true
+  emptyMessage.value = ''
   error.value = null
   result.value = null
   results.value = []
@@ -219,29 +236,37 @@ async function handleSearch() {
     const isId = provider === 'vndb' ? /^v?\d+$/i.test(q) : /^\d+$/.test(q)
     if (isId) {  // ID 查询
       const candidate = await window.providerAPI.fetchGame(provider, q)
-      if (source.value === provider) result.value = candidate
+      if (version !== searchVersion) return
+      result.value = candidate
+      if (!candidate) {
+        const label = provider === 'vndb' ? 'VNDB' : 'Bangumi'
+        const id = provider === 'vndb' ? normalizeVndbId(q) : q
+        emptyMessage.value = `未找到 ${label} ID ${id} 对应的条目`
+      }
     } else {  // 名称搜索
       const candidates = await window.providerAPI.searchGames(provider, q)
-      if (source.value === provider) results.value = candidates
+      if (version !== searchVersion) return
+      results.value = candidates
+      if (!candidates.length) emptyMessage.value = '未找到匹配的游戏'
     }
   } catch (e: unknown) {
-    if (source.value === provider) error.value = getErrorMessage(e)
+    if (version === searchVersion) error.value = getErrorMessage(e)
   } finally {
-    loading.value = false
+    if (version === searchVersion) loading.value = false
   }
 }
 
 // 点击添加游戏
 async function handleAddGame(item: GameCandidate) {
-  if (addedIds.value.has(item.sourceId)) return // 已添加的游戏不再处理
+  if (isAdded(item) || savingId.value === item.sourceId) return
 
   try {
     savingId.value = item.sourceId
     const newGame = await window.providerAPI.buildGame(item.source, item.sourceId)
     await gameStore.addGame(newGame)
-    if (source.value === item.source) addedIds.value.add(item.sourceId)
+    if (item.source === 'vndb' && source.value === item.source) addedVndbIds.value.add(item.sourceId)
   } catch (e: unknown) {
-    alert(getErrorMessage(e))
+    showError('无法添加游戏', getErrorMessage(e))
   } finally {
     savingId.value = null
   }
@@ -338,7 +363,14 @@ function close() {
 .search-btn:disabled,
 .add-btn:disabled {
   opacity: .45;
+}
+
+.search-btn:disabled {
   cursor: not-allowed;
+}
+
+.add-btn:disabled {
+  cursor: default;
 }
 
 .result-placeholder {

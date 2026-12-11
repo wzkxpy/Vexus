@@ -1,3 +1,4 @@
+import { UserError } from '../../utils/errors'
 import { randomUUID } from 'node:crypto'
 import type { Session } from '@/shared/types'
 
@@ -7,24 +8,24 @@ export function parsePotatoVNSessions(
 ): Session[] {
   const playedTime = value.PlayedTime
   if (!isRecord(playedTime)) {
-    throw new Error('PlayedTime 必须是日期与分钟数的对象')
+    throw new UserError('PotatoVN 每日时长格式有误，请重新复制导出内容。')
   }
 
-  const sessions = Object.entries(playedTime).map(([date, minutes]) => {
+  const sessions = Object.entries(playedTime).map(([date, minutes], index) => {
     const playDate = normalizeDate(date)
-    if (!playDate) throw new Error(`PotatoVN 日期无效：${date}`)
+    if (!playDate) throw new UserError(`第 ${index + 1} 条 PotatoVN 记录的日期无效。`)
     if (
       typeof minutes !== 'number'
       || !Number.isFinite(minutes)
       || !Number.isInteger(minutes)
       || minutes <= 0
     ) {
-      throw new Error(`${date} 的分钟数必须是正整数`)
+      throw new UserError(`${date} 的分钟数必须是正整数`)
     }
     
     const duration = minutes * 60
     if (duration > 86400) {
-      throw new Error(`${date} 的时长不能超过 24 小时`)
+      throw new UserError(`${date} 的时长不能超过 24 小时`)
     }
 
     return {
@@ -40,7 +41,7 @@ export function parsePotatoVNSessions(
     } satisfies Session
   })
 
-  if (sessions.length === 0) throw new Error('没有可导入的游玩记录')
+  if (sessions.length === 0) throw new UserError('没有可导入的游玩记录')
   return sessions
 }
 

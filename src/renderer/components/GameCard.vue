@@ -5,10 +5,16 @@
     <!-- 封面 -->
     <div class="cover" @click="select">
       <img
-        v-if="game.media.coverPath"
-        :src="game.media.coverPath"
+        v-if="coverPath && !coverFailed"
+        :key="coverPath"
+        :src="coverPath"
+        :alt="`${title} 封面`"
         class="cover-img"
+        @error="coverFailed = true"
       />
+      <div v-else class="cover-placeholder" aria-label="暂无封面" role="img">
+        <Gamepad2 :size="42" :stroke-width="1.4" aria-hidden="true" />
+      </div>
     </div>
 
     <!-- 标题 -->
@@ -19,7 +25,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Gamepad2 } from '@lucide/vue'
 import type { Game } from '@/shared/types'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 import router from '../router';
@@ -32,6 +39,10 @@ const props = defineProps<{
 }>()
 
 const settingsStore = useSettingsStore()
+const coverPath = computed(() => props.game.media?.coverPath)
+const coverFailed = ref(false)
+// 系列代表作品或封面变更后，重新尝试加载图片。
+watch([() => props.game.id, coverPath], () => { coverFailed.value = false })
 const title = computed(() => {
   if (props.displayTitle) return props.displayTitle
   const preferLocalized = (settingsStore.settings?.gameTitle ?? 'Local') === 'Local'
@@ -74,6 +85,13 @@ function select() {
   transition: transform 0.3s ease; /* 平滑放大动画 */
 }
 
+.cover-placeholder {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--theme-text-muted);
+  background: linear-gradient(145deg, var(--theme-surface-muted), var(--theme-accent-soft));
+}
 
 .cover:hover .cover-img {
   transform: scale(1.08); /* 放大但不会溢出 */

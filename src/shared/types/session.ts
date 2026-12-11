@@ -2,6 +2,10 @@
 
 export type SessionSource = 'auto' | 'manual' | 'import'
 
+export type SessionSaveResult = { success: true } | { success: false; message: string }
+
+export type SessionImportResult = { success: true } | { success: false; message: string }
+
 export interface Session {
   id: string
   gameId: string

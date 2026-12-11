@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-  <div class="import-overlay" @click.self="emit('close')">
+  <div class="import-overlay" @click.self="!importing && emit('close')">
     <div class="import-modal">
       <div class="header">
         <div>
@@ -15,10 +15,7 @@
         v-model="text"
         :disabled="importing"
         placeholder='粘贴 Vexus 导出、vnite 或 PotatoVN 的时长 JSON'
-        @input="error = ''"
       />
-
-      <p v-if="error" class="error">{{ error }}</p>
 
       <div class="footer">
         <button :disabled="importing" @click="emit('close')">取消</button>
@@ -39,6 +36,7 @@
 import { ref } from 'vue'
 import { X } from '@lucide/vue'
 import { useSessionStore } from '@/renderer/stores/session.store'
+import { useUIStore } from '@/renderer/stores/ui.store'
 import { useGameStore } from '@/renderer/stores/game.store'
 
 const props = defineProps<{ gameId: string }>()
@@ -51,27 +49,27 @@ const sessionStore = useSessionStore()
 const gameStore = useGameStore()
 const text = ref('')
 const importing = ref(false)
-const error = ref('')
+const { showError } = useUIStore()
 
 const importSessions = async () => {
-  if (!text.value.trim()) return
+  if (importing.value || !text.value.trim()) return
 
   importing.value = true
-  error.value = ''
   try {
-    await sessionStore.importSessions(props.gameId, text.value)
+    const result = await sessionStore.importSessions(props.gameId, text.value)
+    if (!result.success) {
+      showError('无法导入游玩记录', result.message)
+      return
+    }
     await gameStore.refreshGame(props.gameId)
     emit('imported')
-  } catch (reason) {
-    error.value = errorMessage(reason)
+  } catch {
+    showError('导入游玩记录时出错', '请重新打开游玩记录，确认当前数据后再试。')
   } finally {
     importing.value = false
   }
 }
 
-const errorMessage = (reason: unknown) => {
-  return reason instanceof Error ? reason.message : '操作失败，请重试'
-}
 </script>
 
 <style scoped>
@@ -130,7 +128,6 @@ textarea:focus {
   box-shadow: 0 0 0 2px var(--theme-focus-ring);
 }
 
-.error { color: var(--theme-danger); font-size: 13px; }
 .footer { justify-content: flex-end; margin-top: 20px; }
 
 button {

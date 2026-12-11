@@ -13,6 +13,12 @@ import {
 import { UserError } from '../utils/errors';
 
 
+export class SessionOverlapError extends UserError {
+  constructor() {
+    super('与当前游戏其他游玩记录重叠，请调整时间后保存。')
+  }
+}
+
 export class SessionService {
   constructor(
     private repo: SessionRepository,
@@ -181,7 +187,7 @@ export class SessionService {
       const existingStart = Date.parse(existing.startedAt)
       const existingEnd = Date.parse(existing.endedAt)
       if (start < existingEnd && end > existingStart) {
-        throw new UserError('Playtime overlaps with existing records')
+        throw new SessionOverlapError()
       }
     }
   }
@@ -249,7 +255,7 @@ export class SessionService {
       const previous = timedSessions[index - 1]
       const current = timedSessions[index]
       if (Date.parse(current.startedAt!) < Date.parse(previous.endedAt!)) {
-        throw new UserError('Playtime overlaps within replacement records')
+        throw new UserError('导入的游玩记录存在时间重叠，请检查开始和结束时间。')
       }
     }
   }

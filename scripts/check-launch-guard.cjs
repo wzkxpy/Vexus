@@ -9,6 +9,7 @@ const { EventEmitter } = require('node:events')
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vexus-launch-guard-'))
 const originalKill = process.kill
 let spawnCount = 0
+let missingOnSpawn = false
 
 async function main() {
   process.kill = () => true
@@ -23,7 +24,10 @@ async function main() {
         const child = new EventEmitter()
         child.pid = 424242
         child.unref = () => {}
-        setImmediate(() => child.emit('spawn'))
+        setImmediate(() => {
+          if (missingOnSpawn) child.emit('error', Object.assign(new Error('missing'), { code: 'ENOENT' }))
+          else child.emit('spawn')
+        })
         return child
       }
     }
@@ -72,6 +76,27 @@ async function main() {
   await launchGame('game-e', process.execPath)
   await quitActiveGame()
   assert.equal(sessions.length, 3)
+
+  // 文件被移动、被同名目录替换，以及检查后才消失，都只记录一条简短警告。
+  const exe = path.join(tempRoot, '测试游戏.exe')
+  fs.writeFileSync(exe, '')
+  fs.renameSync(exe, exe + '.moved')
+  for (const source of [exe, tempRoot, process.execPath]) {
+    missingOnSpawn = source === process.execPath
+    const countBefore = spawnCount
+    assert.deepEqual(await launchGame('lost-game', source), { success: false, reason: 'missing-executable' })
+    assert.equal(spawnCount, countBefore + Number(missingOnSpawn))
+    assert.equal(isGameRunning(), false)
+    assert.equal(sessions.length, 3)
+  }
+  const logs = path.join(tempRoot, 'logs')
+  const lines = fs.readdirSync(logs).flatMap(name => fs.readFileSync(path.join(logs, name), 'utf8').split(/\r?\n/))
+    .filter(line => line.includes('lost-game'))
+  assert.equal(lines.length, 3)
+  for (const line of lines) {
+    assert.match(line, /\[WARN\] \[launch\] 找不到游戏启动程序/)
+    assert.doesNotMatch(line, /stack|Error:/)
+  }
 
   console.log('launch guard checks passed')
 }

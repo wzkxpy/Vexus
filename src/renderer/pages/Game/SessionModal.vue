@@ -5,7 +5,7 @@
     <div class="modal">
       <div class="header">
         <b>游玩记录</b>
-        <button class="close-btn" aria-label="关闭" :disabled="savingExtra" @click="requestClose">
+        <button class="close-btn" aria-label="关闭" :disabled="savingExtra || savingSession" @click="requestClose">
           <X :size="16" />
         </button>
       </div>
@@ -23,7 +23,7 @@
         </div>
 
         <!-- 列表 -->
-        <div v-for="s in sessions" :key="s.id" class="session-item">
+        <div v-for="s in sessions" :key="s.id" class="session-item" :inert="savingSession">
 
           <!-- 日期 -->
           <input v-if="editingId === s.id" type="date" v-model="edit.playDate" max="2100-12-31" />
@@ -63,7 +63,7 @@
             <button v-if="editingId === s.id" @click="cancel"> 取消
             </button>
 
-            <button v-if="editingId === s.id" @click="save"> 保存
+            <button v-if="editingId === s.id" :disabled="savingSession" @click="save">{{ savingSession ? '保存中…' : '保存' }}
             </button>
 
             <button v-if="editingId !== s.id" class="danger" @click="removeSession(s)"> 删除
@@ -161,6 +161,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useSessionStore } from '@/renderer/stores/session.store'
+import { useUIStore } from '@/renderer/stores/ui.store'
 import { useGameStore } from '@/renderer/stores/game.store'
 import { useRouteStore } from '@/renderer/stores/route.store'
 import { buildSessionExport } from '@/shared/sessionExport'
@@ -173,6 +174,7 @@ import SessionImportModal from './SessionImportModal.vue'
 const emit = defineEmits(['close'])
 
 const sessionStore = useSessionStore()
+const { confirmDeletion, showError } = useUIStore()
 const gameStore = useGameStore()
 const routeStore = useRouteStore()
 const route = useRoute()
@@ -201,6 +203,7 @@ const showImportModal = ref(false)
 const savedExtraSeconds = ref(game.value?.record.extraPlaytime ?? 0)
 const extraMinutes = ref(formatExtraMinutes(savedExtraSeconds.value))
 const savingExtra = ref(false)
+const savingSession = ref(false)
 const extraError = ref('')
 
 const normalizedExtraSeconds = computed(() => {
@@ -255,7 +258,7 @@ const cancelExtraPlaytime = () => {
 }
 
 const requestClose = () => {
-  if (savingExtra.value) return
+  if (savingExtra.value || savingSession.value) return
   emit('close')
 }
 
@@ -476,7 +479,7 @@ const toggleMode = () => {
 
 /* 保存 */
 const save = async () => {
-  if (!edit.playDate) return
+  if (!edit.playDate || savingSession.value) return
 
   let duration_s = edit.duration_m * 60
   let startedAt: string | null = null
@@ -524,24 +527,37 @@ const save = async () => {
     source: edit.source
   }
 
-  if (draftSession.value) {
-    await sessionStore.addSession(session)
-  } else {
-    await sessionStore.updateSession(session)
+  savingSession.value = true
+  try {
+    const result = draftSession.value
+      ? await sessionStore.addSession(session)
+      : await sessionStore.updateSession(session)
+    if (!result.success) {
+      showError('无法保存游玩记录', result.message)
+      return
+    }
+    cancel()
+    await gameStore.refreshGame(session.gameId)
+  } catch (error) {
+    const message = error instanceof Error
+      ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
+      : '请稍后重试。'
+    showError('处理游玩记录时出错', message)
+  } finally {
+    savingSession.value = false
   }
-
-  await gameStore.refreshGame(game.value!.id)  // 数据库触发器已重算总时长，同步刷新前端缓存
-  draftSession.value = null
-  editingId.value = null
-  originalSession.value = null
 }
 
 /* 删除 */
 const removeSession = async (s: Session) => {
-  const ok = confirm('确定删除吗？')
+  const ok = await confirmDeletion('删除游玩记录', `确定删除 ${s.playDate} 的这条游玩记录（${formatDuration(s.duration)}）吗？`)
   if (!ok) return
-  await sessionStore.deleteSession(s.id, s.gameId)
-  await gameStore.refreshGame(game.value!.id)  // 数据库触发器已重算总时长，同步刷新前端缓存
+  try {
+    await sessionStore.deleteSession(s.id, s.gameId)
+    await gameStore.refreshGame(s.gameId)  // 数据库触发器已重算总时长，同步刷新前端缓存
+  } catch (error) {
+    showError('处理游玩记录时出错', error instanceof Error ? error.message : '请稍后重试。')
+  }
 }
 </script>
 
