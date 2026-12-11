@@ -21,6 +21,7 @@ body {
 
 /* 页面、原生表单和传送到 body 的弹窗共用文档根节点上的主题。 */
 :root {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Meiryo", sans-serif;
   color-scheme: light;
   --theme-page: #f4eee3;
   --theme-surface: #fffaf0;
@@ -109,4 +110,102 @@ body {
 body {
   background: var(--theme-page);
   color: var(--theme-text);
+}
+
+button, input, textarea, select, option {
+  font-family: inherit;
+}
+
+/* 保留表单原有的选择行为，展开菜单统一使用应用主题。 */
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--theme-text);
+    cursor: pointer;
+  }
+
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  select::picker-icon {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -3px 3px 0 auto;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    opacity: .75;
+  }
+
+  select:open::picker-icon {
+    transform: translateY(3px) rotate(225deg);
+  }
+
+  select:enabled:is(:hover, :open) {
+    border-color: var(--theme-focus);
+  }
+
+  select::picker(select) {
+    margin-block: 4px;
+    max-width: min(26rem, 95vw);
+    max-height: min(20rem, 50vh);
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    background: var(--theme-surface);
+    color: var(--theme-text);
+    box-shadow: 0 6px 20px var(--theme-shadow-strong);
+    scrollbar-width: thin;
+    scrollbar-color: var(--theme-border-strong) transparent;
+  }
+
+  select option {
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--theme-accent);
+  }
+
+  select option:checked {
+    background: var(--theme-accent-soft);
+    color: var(--theme-accent);
+    font-weight: 600;
+  }
+
+  select option:enabled:hover {
+    background: var(--theme-surface-muted);
+  }
+
+  select option:focus-visible {
+    outline: 2px solid var(--theme-focus);
+    outline-offset: -2px;
+  }
+
+  select option:disabled {
+    color: var(--theme-text-muted);
+    cursor: not-allowed;
+  }
 }

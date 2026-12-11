@@ -1,19 +1,9 @@
 // Run with system Node; layout consumes only plain data.
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: { contents: `export { buildRouteLayout, autoLayoutRouteTree, routeTreeEdgePath, measureRouteNode, findChildSlot, FORK_NODE_SIZE } from './src/renderer/pages/Game/routes/routeTree';`, resolveDir: root },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixture = new Module(path.join(root, 'route-layout-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'route-layout-fixture.cjs'))
-const { buildRouteLayout, autoLayoutRouteTree, routeTreeEdgePath, measureRouteNode, findChildSlot, FORK_NODE_SIZE } = fixture.exports
+const { buildRouteLayout, autoLayoutRouteTree, routeTreeEdgePath, measureRouteNode, findChildSlot, FORK_NODE_SIZE } = loadFixture(`
+  export { buildRouteLayout, autoLayoutRouteTree, routeTreeEdgePath, measureRouteNode, findChildSlot, FORK_NODE_SIZE } from './src/renderer/pages/Game/routes/routeTree';`)
 
 const route = id => ({ id, gameId: 'g', name: id, description: null, color: '#5d82d8',
   type: 'character', lockCondition: null, status: 'NotStarted', playtime: 0 })

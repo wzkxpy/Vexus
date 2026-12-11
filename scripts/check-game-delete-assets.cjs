@@ -1,47 +1,20 @@
 // 验证删除游戏时的媒体目录和线路树文件清理，以及路径逃逸防护。
 const assert = require('node:assert/strict')
+const loadFixture = require('./load-fixture.cjs')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
 
-const root = path.resolve(__dirname, '..')
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vexus-delete-assets-'))
 const userData = path.join(tempRoot, 'userData')
-const electronStub = path.join(tempRoot, 'electron.cjs')
-const sharpStub = path.join(tempRoot, 'sharp.cjs')
-
-fs.writeFileSync(electronStub, `
-exports.app = {
-  isPackaged: false,
-  getPath: () => ${JSON.stringify(userData)}
-}
-`)
-fs.writeFileSync(sharpStub, 'module.exports = {}\n')
 
 try {
-  const compiled = buildSync({
-    stdin: {
-      contents: `export { MediaService } from './src/main/services/media';
-        export { RouteTreeFileStore } from './src/main/services/routeTreeFile';`,
-      resolveDir: root
-    },
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    write: false,
-    alias: {
-      electron: electronStub,
-      sharp: sharpStub
-    },
-    tsconfig: path.join(root, 'tsconfig.json')
-  }).outputFiles[0].text
-
-  const fixture = new Module(path.join(root, 'game-delete-assets-fixture.cjs'), module)
-  fixture.paths = module.paths
-  fixture._compile(compiled, path.join(root, 'game-delete-assets-fixture.cjs'))
-  const { MediaService, RouteTreeFileStore } = fixture.exports
+  const { MediaService, RouteTreeFileStore } = loadFixture(`
+    export { MediaService } from './src/main/services/media';
+    export { RouteTreeFileStore } from './src/main/services/routeTreeFile';`, {
+    electron: { app: { getPath: () => userData } },
+    sharp: {}
+  })
 
   const mediaDir = path.join(userData, 'media')
   const gameA = path.join(mediaDir, 'game-a')

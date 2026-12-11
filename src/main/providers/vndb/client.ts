@@ -1,12 +1,14 @@
 // src/main/providers/vndb/client.ts
 import { fetch, type Dispatcher } from 'undici'
 import { normalizeVndbId } from '@/shared/utils/vndb'
-import { isTransientNetworkError } from '../../utils/network'
+import { isTransientNetworkError, withRequestTimeout } from '../../utils/network'
+import { getUserAgent } from '../../utils/userAgent'
 import { logger } from '../../logger'
 import type { VndbQueryResponse, VndbVn } from './types'
 
 // 公开查询无需鉴权，默认限流 200 次 / 5 分钟。
 const VNDB_BASE_URL = 'https://api.vndb.org/kana'
+const REQUEST_TIMEOUT_MS = 15_000
 
 // 按用途拆分字段，避免一次请求携带全部嵌套数据触发 “Too much data selected”。
 export const VNDB_FIELDS = {
@@ -64,23 +66,30 @@ export class VndbClient {
   private async query<T>(endpoint: 'vn', body: VndbQuery): Promise<VndbQueryResponse<T>> {
     for (let attempt = 0; attempt <= 1; attempt++) {
       try {
-        const res = await fetch(`${VNDB_BASE_URL}/${endpoint}`, {
-          method: 'POST',
-          headers: {
-            'User-Agent': 'Vexus/0.1.0 (https://github.com/wzkxpy/Vexus)',
-            'Content-Type': 'application/json',
-            Accept: 'application/json'
+        return await withRequestTimeout(
+          REQUEST_TIMEOUT_MS,
+          async (signal) => {
+            const res = await fetch(`${VNDB_BASE_URL}/${endpoint}`, {
+              method: 'POST',
+              headers: {
+                'User-Agent': getUserAgent(),
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+              },
+              dispatcher: this.agent,
+              signal,
+              body: JSON.stringify(body)
+            })
+
+            if (!res.ok) {
+              const text = (await res.text()).trim()
+              throw new VndbApiError(res.status, (text || res.statusText).slice(0, 500))
+            }
+
+            return await res.json() as VndbQueryResponse<T>
           },
-          dispatcher: this.agent,
-          body: JSON.stringify(body)
-        })
-
-        if (!res.ok) {
-          const text = (await res.text()).trim()
-          throw new VndbApiError(res.status, (text || res.statusText).slice(0, 500))
-        }
-
-        return await res.json() as VndbQueryResponse<T>
+          '请求 VNDB 超时，请检查网络或代理设置'
+        )
       } catch (error) {
         if (
           error instanceof VndbApiError ||

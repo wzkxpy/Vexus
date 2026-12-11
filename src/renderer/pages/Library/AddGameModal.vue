@@ -163,14 +163,12 @@ const gameStore = useGameStore()
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-type Source = ProviderSource | 'steam'
-const sources = [
+const sources: ReadonlyArray<{ key: ProviderSource; label: string }> = [
   { key: 'bangumi', label: 'Bangumi' },
-  { key: 'vndb', label: 'VNDB' },
-  { key: 'steam', label: 'Steam' }
-] as const
+  { key: 'vndb', label: 'VNDB' }
+]
 
-const source = ref<Source>('bangumi') // 数据源 默认选中 Bangumi
+const source = ref<ProviderSource>('bangumi') // 数据源 默认选中 Bangumi
 const query = ref('') // 搜索输入框绑定的文本
 
 const loading = ref(false) // 是否正在加载数据
@@ -197,8 +195,6 @@ const placeholder = computed(() => {
       return '输入游戏名或 Subject ID'
     case 'vndb':
       return '输入游戏名或 VNDB ID'
-    case 'steam':
-      return '输入游戏名或 Steam AppID'
   }
 })
 
@@ -213,10 +209,6 @@ async function handleSearch() {
   if (!q) return
 
   const provider = source.value
-  if (provider !== 'bangumi' && provider !== 'vndb') {
-    error.value = '该数据源暂未支持'
-    return
-  }
 
   loading.value = true
   error.value = null

@@ -1,42 +1,6 @@
 // Run with system Node; the VNDB mapper and ID helper are pure and don't touch Electron/native modules.
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
-
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: {
-    contents: `
-      export {
-        vndbToBasicInfo,
-        vndbToStaff,
-        vndbToTags,
-        vndbToDescription,
-        vndbToCharacterDrafts,
-        vndbToNewGame,
-        vndbToSearchResult,
-        vndbRatingToScore,
-        normalizeReleased,
-        minutesToEstimatedTime,
-        stripVndbFormatting
-      } from './src/main/providers/vndb/mapper';
-      export { normalizeVndbId } from './src/shared/utils/vndb';
-      export { mapWithConcurrency } from './src/main/utils/async';
-      export { isTransientNetworkError } from './src/main/utils/network';
-    `,
-    resolveDir: root
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-
-const fixture = new Module(path.join(root, 'vndb-provider-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'vndb-provider-fixture.cjs'))
+const loadFixture = require('./load-fixture.cjs')
 
 const {
   vndbToBasicInfo,
@@ -53,7 +17,23 @@ const {
   normalizeVndbId,
   mapWithConcurrency,
   isTransientNetworkError
-} = fixture.exports
+} = loadFixture(`
+  export {
+    vndbToBasicInfo,
+    vndbToStaff,
+    vndbToTags,
+    vndbToDescription,
+    vndbToCharacterDrafts,
+    vndbToNewGame,
+    vndbToSearchResult,
+    vndbRatingToScore,
+    normalizeReleased,
+    minutesToEstimatedTime,
+    stripVndbFormatting
+  } from './src/main/providers/vndb/mapper';
+  export { normalizeVndbId } from './src/shared/utils/vndb';
+  export { mapWithConcurrency } from './src/main/utils/async';
+  export { isTransientNetworkError } from './src/main/utils/network';`)
 
 const vn = {
   id: 'v17',

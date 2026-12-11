@@ -1,22 +1,12 @@
 // Run with ELECTRON_RUN_AS_NODE=1 using the project's Electron executable.
 const assert = require('node:assert/strict')
-const Module = require('node:module')
-const path = require('node:path')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 const Database = require('better-sqlite3')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: { contents: `export { RouteRepository } from './src/main/database/route.repo';
-    export { RouteService } from './src/main/database/route.service';
-    export { initDatabase } from './src/main/database';`, resolveDir: root },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  external: ['better-sqlite3'], tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixtureModule = new Module(path.join(root, 'route-status-fixture.cjs'), module)
-fixtureModule.paths = module.paths
-fixtureModule._compile(compiled, path.join(root, 'route-status-fixture.cjs'))
-const { RouteRepository, RouteService, initDatabase } = fixtureModule.exports
+const { RouteRepository, RouteService, initDatabase } = loadFixture(`
+  export { RouteRepository } from './src/main/database/route.repo';
+  export { RouteService } from './src/main/database/route.service';
+  export { initDatabase } from './src/main/database';`)
 const db = new Database(':memory:')
 try {
   initDatabase(db)

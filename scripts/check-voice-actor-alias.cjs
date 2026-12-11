@@ -1,28 +1,18 @@
 // Run with system Node; the alias helpers are pure and the file service only uses shell on open.
 const assert = require('node:assert/strict')
+const loadFixture = require('./load-fixture.cjs')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: { contents: `export { parseVoiceActorAliasMap, resolveVoiceActorName, normalizeVoiceActorNames } from './src/shared/utils/voiceActor';
-    export { VoiceActorAliasService } from './src/main/services/voiceActorAlias';`, resolveDir: root },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  external: ['electron'],
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixture = new Module(path.join(root, 'voice-actor-alias-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'voice-actor-alias-fixture.cjs'))
 const {
   parseVoiceActorAliasMap,
   resolveVoiceActorName,
   normalizeVoiceActorNames,
   VoiceActorAliasService
-} = fixture.exports
+} = loadFixture(`
+  export { parseVoiceActorAliasMap, resolveVoiceActorName, normalizeVoiceActorNames } from './src/shared/utils/voiceActor';
+  export { VoiceActorAliasService } from './src/main/services/voiceActorAlias';`)
 
 const aliases = parseVoiceActorAliasMap({
   ' みる ': ' 小野涼子 ',

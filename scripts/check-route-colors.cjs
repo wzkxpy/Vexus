@@ -1,19 +1,9 @@
 // Run with system Node; the color helpers are pure.
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: { contents: `export { ROUTE_COLOR_PALETTE, DEFAULT_ROUTE_COLOR, isRouteColor, getRouteColor, nextRouteColor } from './src/shared/routeColors';`, resolveDir: root },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixture = new Module(path.join(root, 'route-color-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'route-color-fixture.cjs'))
-const { ROUTE_COLOR_PALETTE, DEFAULT_ROUTE_COLOR, isRouteColor, getRouteColor, nextRouteColor } = fixture.exports
+const { ROUTE_COLOR_PALETTE, DEFAULT_ROUTE_COLOR, isRouteColor, getRouteColor, nextRouteColor } = loadFixture(`
+  export { ROUTE_COLOR_PALETTE, DEFAULT_ROUTE_COLOR, isRouteColor, getRouteColor, nextRouteColor } from './src/shared/routeColors';`)
 
 const valid = color => /^#[0-9a-f]{6}$/i.test(color)
 assert.equal(isRouteColor('#5D82D8'), true)

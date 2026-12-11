@@ -256,7 +256,6 @@ const sortLabel = computed(() => sortItems.find(item => item.value === gameStore
   height: 100%;
   background: var(--theme-page);
   color: var(--theme-text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont;
 }
 
 .drag-region {

@@ -120,7 +120,8 @@ textarea {
   padding: 12px;
   border: 1px solid var(--theme-border-strong);
   border-radius: 8px;
-  font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 textarea:focus {

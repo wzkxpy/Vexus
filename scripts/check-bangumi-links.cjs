@@ -1,27 +1,9 @@
 // Run with system Node; the Bangumi mapper and link parsing are pure and don't touch Electron/native modules.
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: {
-    contents: `export { bangumiToBasicInfo, bangumiToLinkedIds, bangumiToNewGame } from './src/main/providers/bangumi/mapper';`,
-    resolveDir: root
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-
-const fixture = new Module(path.join(root, 'bangumi-links-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'bangumi-links-fixture.cjs'))
-
-const { bangumiToBasicInfo, bangumiToLinkedIds, bangumiToNewGame } = fixture.exports
+const { bangumiToBasicInfo, bangumiToLinkedIds, bangumiToNewGame } = loadFixture(`
+  export { bangumiToBasicInfo, bangumiToLinkedIds, bangumiToNewGame } from './src/main/providers/bangumi/mapper';`)
 
 const baseSubject = {
   id: 123456,

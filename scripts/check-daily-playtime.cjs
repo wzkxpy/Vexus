@@ -1,25 +1,9 @@
 // 验证每日统计按本地午夜拆分跨日会话，且拆分后的总时长不变。
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  entryPoints: [path.join(root, 'src/renderer/pages/Game/tabs/dailyPlaytime.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-
-const moduleUnderTest = { exports: {} }
-new Function('exports', 'module', 'require', compiled)(
-  moduleUnderTest.exports,
-  moduleUnderTest,
-  require
-)
-const { splitSessionByLocalDay } = moduleUnderTest.exports
+const { splitSessionByLocalDay, splitSessionByHour } = loadFixture(`
+  export { splitSessionByLocalDay, splitSessionByHour } from './src/shared/utils/playtime'`)
 
 const start = new Date(2026, 0, 1, 23, 30, 0)
 const end = new Date(2026, 0, 2, 0, 30, 0)
@@ -40,6 +24,11 @@ assert.deepEqual(parts.map(part => part.date), ['2026-01-01', '2026-01-02'])
 assert.deepEqual(parts.map(part => part.seconds), [1800, 1800])
 assert.equal(parts.reduce((sum, part) => sum + part.seconds, 0), crossMidnight.duration)
 assert.ok(parts.every(part => part.routeId === 'route'))
+assert.deepEqual(splitSessionByHour(crossMidnight), [
+  { hour: 23, seconds: 1800 },
+  { hour: 0, seconds: 1800 }
+])
+assert.deepEqual(splitSessionByHour({ ...crossMidnight, startedAt: null, endedAt: null }), [])
 
 assert.deepEqual(
   splitSessionByLocalDay({

@@ -2,6 +2,10 @@
 import { BangumiSubject, BangumiCharacter } from "./types"
 import { fetch, Dispatcher } from 'undici'
 import { logger } from '../../logger'
+import { withRequestTimeout } from '../../utils/network'
+import { getUserAgent } from '../../utils/userAgent'
+
+const REQUEST_TIMEOUT_MS = 15_000
 
 export class BangumiClient {
   private static readonly BASE_URL = 'https://api.bgm.tv'
@@ -17,41 +21,57 @@ export class BangumiClient {
   // 设置 headers
   private get headers() {
     return {
-      'User-Agent': 'Vexus/0.1.0 (https://github.com/wzkxpy/Vexus)',
+      'User-Agent': getUserAgent(),
       ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {})
     }
   }
 
+  private async requestJson<T>(
+    path: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string },
+    errorPrefix: string
+  ): Promise<T> {
+    return withRequestTimeout(
+      REQUEST_TIMEOUT_MS,
+      async (signal) => {
+        const res = await fetch(`${BangumiClient.BASE_URL}${path}`, {
+          ...init,
+          headers: {
+            ...this.headers,
+            ...init.headers
+          },
+          dispatcher: this.agent,
+          signal
+        })
+        if (!res.ok) {
+          const text = await res.text()
+          throw new Error(`${errorPrefix} ${res.status}: ${text}`)
+        }
+        return await res.json() as T
+      },
+      '请求 Bangumi 超时，请检查网络或代理设置'
+    )
+  }
+
   // 构建 GET request
   private async getRequest<T>(path: string): Promise<T> {
-    const res = await fetch(`${BangumiClient.BASE_URL}${path}`, {
-      headers: this.headers,
-      dispatcher: this.agent
-    })
-    if (!res.ok) {
-      const text = await res.text()
-      throw new Error(`Bangumi API 错误 ${res.status}: ${text}`)
-    }
-    return await res.json() as T
+    return this.requestJson<T>(path, {}, 'Bangumi API 错误')
   }
 
   // 构建 POST request
   private async postRequest<T>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(`${BangumiClient.BASE_URL}${path}`, {
-      method: 'POST',
-      headers: {
-        ...this.headers,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+    const json = await this.requestJson<{ data: T }>(
+      path,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(body)
       },
-      dispatcher: this.agent,
-      body: JSON.stringify(body)
-    })
-    if (!res.ok) {
-      const text = await res.text()
-      throw new Error(`Bangumi Search API 错误 ${res.status}: ${text}`)
-    }
-    const json = await res.json() as { data: T }
+      'Bangumi Search API 错误'
+    )
     return json.data
   }
 

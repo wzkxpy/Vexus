@@ -359,10 +359,11 @@ const handleScroll = (event: Event) => {
   closeLockPanels()
 }
 
+const editorFont = typeof document === 'undefined' ? 'sans-serif' : getComputedStyle(document.documentElement).fontFamily
 const textContext = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
 const measureName = (text: string, size: number) => {
   if (!textContext) return Array.from(text).length * size
-  textContext.font = `700 ${size}px sans-serif`
+  textContext.font = `700 ${size}px ${editorFont}`
   return textContext.measureText(text).width
 }
 

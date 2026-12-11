@@ -1,27 +1,9 @@
 // Run with system Node; the ErogameScape HTML parser is pure and doesn't reach the network.
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: {
-    contents: `export { parseMedianScore } from './src/main/providers/erogame/client';`,
-    resolveDir: root
-  },
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-
-const fixture = new Module(path.join(root, 'erogame-score-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'erogame-score-fixture.cjs'))
-
-const { parseMedianScore } = fixture.exports
+const { parseMedianScore } = loadFixture(`
+  export { parseMedianScore } from './src/main/providers/erogame/client';`)
 
 const standard = `
 <table>

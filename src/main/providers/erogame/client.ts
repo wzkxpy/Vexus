@@ -1,6 +1,7 @@
 // src/main/providers/erogame/client.ts
 import { fetch, type Dispatcher } from 'undici'
 import { isTransientNetworkError } from '../../utils/network'
+import { getUserAgent } from '../../utils/userAgent'
 import { logger } from '../../logger'
 
 // 批评空间没有官方 API，社区通行做法是提交固定 SQL 让站点返回 HTML 表格。
@@ -54,7 +55,7 @@ export class ErogameScapeClient {
       const response = await fetch(`${baseUrl}${SQL_FORM_PATH}`, {
         method: 'POST',
         headers: {
-          'User-Agent': 'Vexus/0.1.0 (https://github.com/wzkxpy/Vexus)',
+          'User-Agent': getUserAgent(),
           'Content-Type': 'application/x-www-form-urlencoded',
           Accept: 'text/html'
         },

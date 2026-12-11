@@ -2,9 +2,8 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const Module = require('node:module')
+const loadFixture = require('./load-fixture.cjs')
 const { parse, compileScript } = require('@vue/compiler-sfc')
-const { buildSync } = require('esbuild')
 const { createSSRApp } = require('vue')
 const { renderToString } = require('vue/server-renderer')
 const { createPinia } = require('pinia')
@@ -18,14 +17,7 @@ async function main() {
   const filename = path.join(root, 'src/renderer/pages/Game/routes/RouteTree.vue')
   const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
   const script = compileScript(descriptor, { id: 'route-tree-view-check', inlineTemplate: true })
-  const output = buildSync({
-    stdin: { contents: script.content, loader: 'ts', resolveDir: path.dirname(filename) },
-    bundle: true, write: false, platform: 'node', format: 'cjs',
-    external: ['vue', 'pinia'], tsconfig: path.join(root, 'tsconfig.json')
-  }).outputFiles[0].text
-  const compiled = new Module(filename, module)
-  compiled.paths = module.paths
-  compiled._compile(output, filename)
+  const component = loadFixture(script.content, {}, path.dirname(filename)).default
 
   const route = (id, status = 'NotStarted') => ({ id, gameId: 'g', name: id, description: null, color: '#5d82d8',
     type: 'character', lockCondition: null, status, playtime: 0 })
@@ -46,7 +38,7 @@ async function main() {
       { id: 'n-d', type: 'route', routeId: 'd', x: 24, y: 300, children: [] }
     ]
   }
-  const app = createSSRApp(compiled.exports.default, { routes, tree })
+  const app = createSSRApp(component, { routes, tree })
   app.use(createPinia())
   const html = await renderToString(app)
   assert.match(html, /class="route-fork"/)

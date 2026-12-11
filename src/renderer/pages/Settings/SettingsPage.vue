@@ -417,7 +417,6 @@ function captureHotkey(event: KeyboardEvent) {
   overflow: hidden;
   background: var(--theme-page);
   color: var(--text-primary);
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }

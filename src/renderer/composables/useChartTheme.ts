@@ -4,6 +4,7 @@ import { useSettingsStore } from '../stores/settings.store'
 function readChartTheme() {
   const styles = getComputedStyle(document.documentElement)
   return {
+    fontFamily: styles.fontFamily,
     accent: styles.getPropertyValue('--theme-accent').trim(),
     label: styles.getPropertyValue('--theme-text-muted').trim(),
     grid: styles.getPropertyValue('--theme-border').trim()

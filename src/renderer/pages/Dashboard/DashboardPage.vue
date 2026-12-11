@@ -96,7 +96,9 @@
                     :key="day.date"
                     class="heatmap-cell"
                     :class="`level-${heatLevel(day.seconds)}`"
-                    :title="heatmapTitle(day)"
+                    :aria-label="heatmapTitle(day)"
+                    @pointerenter="showHeatmapTooltip($event, day)"
+                    @pointerleave="playtimeTooltip.hide($event.currentTarget as HTMLElement)"
                   />
                 </div>
               </div>
@@ -108,13 +110,13 @@
           <section class="card">
             <div class="card-header"><h2>时段分布</h2></div>
             <div class="chart-panel small">
-              <Bar :data="hourChartData" :options="distributionChartOptions" />
+              <Bar :data="hourChartData" :options="hourChartOptions" :plugins="playtimeTooltip.chartPlugins" />
             </div>
           </section>
           <section class="card">
             <div class="card-header"><h2>星期分布</h2></div>
             <div class="chart-panel small">
-              <Bar :data="weekdayChartData" :options="distributionChartOptions" />
+              <Bar :data="weekdayChartData" :options="distributionChartOptions" :plugins="playtimeTooltip.chartPlugins" />
             </div>
           </section>
         </div>
@@ -184,8 +186,12 @@
             </div>
           </div>
 
-          <div class="chart-panel">
-            <Bar :data="rangeChartData" :options="rangeChartOptions" />
+          <div
+            class="chart-panel"
+            :class="{ 'month-link-hovered': activeGranularity === 'year' && yearBarHovered }"
+            @pointerleave="yearBarHovered = false"
+          >
+            <Bar :data="rangeChartData" :options="rangeChartOptions" :plugins="playtimeTooltip.chartPlugins" />
           </div>
           <p v-if="rangeError" class="status-error" role="alert">{{ rangeError }}</p>
         </section>
@@ -210,11 +216,14 @@
         </section>
       </template>
     </main>
+    <PlaytimeTooltip :content="tooltipContent" @dismiss="playtimeTooltip.hide()" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useChartTheme } from '@/renderer/composables/useChartTheme'
+import { usePlaytimeTooltip } from '@/renderer/composables/usePlaytimeTooltip'
+import PlaytimeTooltip from '@/renderer/components/PlaytimeTooltip.vue'
 import { computed, onActivated, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bar } from 'vue-chartjs'
@@ -241,6 +250,8 @@ type TabValue = 'overview' | RangeGranularity
 interface DateRange { start: string; end: string }
 
 const chartTheme = useChartTheme()
+const playtimeTooltip = usePlaytimeTooltip()
+const { content: tooltipContent } = playtimeTooltip
 const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
 const router = useRouter()
@@ -255,6 +266,7 @@ const tabs: { label: string; value: TabValue }[] = [
 ]
 const activeTab = ref<TabValue>('overview')
 const contentElement = ref<HTMLElement | null>(null)
+const yearBarHovered = ref(false)
 
 // 各范围页独立记住浏览位置，切换 tab 不重置。
 const anchors = reactive<Record<RangeGranularity, Date>>({
@@ -416,6 +428,7 @@ watch(currentPeriod, period => {
 
 function switchTab(value: TabValue) {
   if (activeTab.value === value) return
+  yearBarHovered.value = false
   activeTab.value = value
   // 页面级切换回到顶部，避免沿用上一视图的滚动位置。
   if (contentElement.value) contentElement.value.scrollTop = 0
@@ -580,7 +593,8 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
 function buildBarOptions(
   tooltipSeconds: (value: number) => number,
   yTickLabel: (value: string | number) => string,
-  showEveryDayLabel = false
+  showEveryDayLabel = false,
+  tooltipTitle?: (label: string) => string
 ): ChartOptions<'bar'> {
   return {
     responsive: true,
@@ -588,14 +602,10 @@ function buildBarOptions(
     animation: false,
     plugins: {
       legend: { display: false },
-      tooltip: {
-        mode: 'index',
-        intersect: false,
-        filter: item => (item.parsed.y ?? 0) > 0,
-        callbacks: {
-          label: item => formatSeconds(tooltipSeconds(item.parsed.y ?? 0))
-        }
-      }
+      tooltip: playtimeTooltip.chartOptions(item => ({
+        label: '游玩时长',
+        value: formatSeconds(tooltipSeconds(item.parsed.y ?? 0))
+      }), item => tooltipTitle?.(item.label) ?? item.label)
     },
     scales: {
       x: {
@@ -603,7 +613,7 @@ function buildBarOptions(
         border: { display: false },
         ticks: {
           color: chartTheme.value.label,
-          font: { size: 11 },
+          font: { family: chartTheme.value.fontFamily, size: 11 },
           autoSkip: !showEveryDayLabel,
           maxTicksLimit: showEveryDayLabel ? undefined : 12
         }
@@ -612,7 +622,7 @@ function buildBarOptions(
         beginAtZero: true,
         grid: { color: chartTheme.value.grid },
         border: { display: false },
-        ticks: { color: chartTheme.value.label, font: { size: 11 }, callback: yTickLabel }
+        ticks: { color: chartTheme.value.label, font: { family: chartTheme.value.fontFamily, size: 11 }, callback: yTickLabel }
       }
     }
   }
@@ -623,16 +633,40 @@ const barChartOptions = computed(() => buildBarOptions(minutes => Math.round(min
 const dayChartOptions = computed(() => buildBarOptions(
   minutes => Math.round(minutes * 60),
   value => String(value),
-  true
+  true,
+  label => `${label}日`
 ))
 const distributionChartOptions = computed(() => buildBarOptions(
   hours => Math.round(hours * 3600),
   value => `${value}h`
 ))
+const yearChartOptions = computed<ChartOptions<'bar'>>(() => ({
+  ...distributionChartOptions.value,
+  interaction: { mode: 'nearest', intersect: true },
+  onHover(_event, elements) {
+    const month = elements[0]?.index
+    yearBarHovered.value = month !== undefined && Number(rangeChartData.value.datasets[0]?.data[month]) > 0
+  },
+  onClick(_event, elements) {
+    const month = elements[0]?.index
+    if (activeTab.value !== 'year' || month === undefined) return
+    if (!(Number(rangeChartData.value.datasets[0]?.data[month]) > 0)) return
+    anchors.month = new Date(anchors.year.getFullYear(), month, 1)
+    playtimeTooltip.hide()
+    rangeData.value = null
+    switchTab('month')
+  }
+}))
+const hourChartOptions = computed(() => buildBarOptions(
+  hours => Math.round(hours * 3600),
+  value => `${value}h`,
+  false,
+  label => `${label.padStart(2, '0')}:00 – ${String(Number(label) + 1).padStart(2, '0')}:00`
+))
 
 const rangeChartOptions = computed(() =>
   activeGranularity.value === 'year'
-    ? distributionChartOptions.value
+    ? yearChartOptions.value
     : activeGranularity.value === 'month'
       ? dayChartOptions.value
       : barChartOptions.value
@@ -694,9 +728,21 @@ function heatLevel(seconds: number): number {
 }
 
 function heatmapTitle(day: PlaytimeHeatmapDay): string {
-  const date = parseLocalDate(day.date)
-  const label = `${date.getMonth() + 1}月${date.getDate()}日`
-  return day.seconds > 0 ? `${label} · ${formatSeconds(day.seconds)}` : `${label} · 无记录`
+  return `${day.date} · ${day.seconds > 0 ? formatSeconds(day.seconds) : '无记录'}`
+}
+
+function showHeatmapTooltip(event: PointerEvent, day: PlaytimeHeatmapDay) {
+  const cell = event.currentTarget as HTMLElement
+  const bounds = cell.getBoundingClientRect()
+  playtimeTooltip.show(cell, {
+    x: bounds.left + bounds.width / 2,
+    top: bounds.top,
+    bottom: bounds.bottom,
+    title: day.date,
+    rows: [day.seconds > 0
+      ? { label: '游玩时长', value: formatSeconds(day.seconds) }
+      : { value: '无记录' }]
+  })
 }
 
 // 总排行
@@ -726,7 +772,6 @@ function openGame(id: string) {
   height: 100%;
   background: var(--theme-page);
   color: var(--theme-text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont;
 }
 
 .drag-region {
@@ -931,6 +976,10 @@ function openGame(id: string) {
   height: 255px;
   padding-top: 4px;
 }
+.chart-panel.month-link-hovered {
+  cursor: pointer;
+}
+
 .chart-panel.small {
   height: 190px;
 }

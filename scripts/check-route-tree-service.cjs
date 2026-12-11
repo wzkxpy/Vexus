@@ -1,41 +1,18 @@
 // Run with ELECTRON_RUN_AS_NODE=1 using the project's Electron executable.
 const assert = require('node:assert/strict')
+const loadFixture = require('./load-fixture.cjs')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
 const Database = require('better-sqlite3')
 
-const root = path.resolve(__dirname, '..')
-// routeTree 经 logger 导入 electron；打包进 fixture 的 electron/index.js 会在
-// fixture 所在目录找 path.txt 而抛错，用 stub 替代。
-const stubRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vexus-route-tree-electron-'))
-const electronStub = path.join(stubRoot, 'electron.cjs')
-fs.writeFileSync(electronStub, `
-exports.app = {
-  isPackaged: false,
-  getPath: () => ${JSON.stringify(stubRoot)}
-}
-`)
-const compiled = buildSync({
-  stdin: {
-    contents: `export { RouteRepository } from './src/main/database/route.repo';
-      export { RouteService } from './src/main/database/route.service';
-      export { initDatabase } from './src/main/database';
-      export { RouteTreeFileStore } from './src/main/services/routeTreeFile';
-      export { RouteTreeService } from './src/main/services/routeTree';
-      export { unplacedRoutes } from './src/shared/routeTree';`,
-    resolveDir: root
-  },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  external: ['better-sqlite3'], alias: { electron: electronStub },
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixture = new Module(path.join(root, 'route-tree-service-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'route-tree-service-fixture.cjs'))
-const { RouteRepository, RouteService, initDatabase, RouteTreeFileStore, RouteTreeService, unplacedRoutes } = fixture.exports
+const { RouteRepository, RouteService, initDatabase, RouteTreeFileStore, RouteTreeService, unplacedRoutes } = loadFixture(`
+  export { RouteRepository } from './src/main/database/route.repo';
+  export { RouteService } from './src/main/database/route.service';
+  export { initDatabase } from './src/main/database';
+  export { RouteTreeFileStore } from './src/main/services/routeTreeFile';
+  export { RouteTreeService } from './src/main/services/routeTree';
+  export { unplacedRoutes } from './src/shared/routeTree';`, { electron: { app: { isPackaged: true, getPath: () => base } } })
 
 const route = id => ({ id, gameId: 'game', name: id, description: null, color: '#5d82d8',
   type: 'character', lockCondition: null, status: 'NotStarted', playtime: 0 })
@@ -134,5 +111,4 @@ try {
 } finally {
   db.close()
   fs.rmSync(base, { recursive: true, force: true })
-  fs.rmSync(stubRoot, { recursive: true, force: true })
 }

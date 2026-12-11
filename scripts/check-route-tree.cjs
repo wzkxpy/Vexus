@@ -1,23 +1,10 @@
 // Run with system Node; the tree helpers are pure and do not touch native modules.
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const Module = require('node:module')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: {
-    contents: `export { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft } from './src/main/services/routeTree';
-      export { orderRoutesByTree, treeRouteIds, unplacedRoutes } from './src/shared/routeTree';`,
-    resolveDir: root
-  },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixture = new Module(path.join(root, 'route-tree-fixture.cjs'), module)
-fixture.paths = module.paths
-fixture._compile(compiled, path.join(root, 'route-tree-fixture.cjs'))
-const { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft, orderRoutesByTree, treeRouteIds, unplacedRoutes } = fixture.exports
+const { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft, orderRoutesByTree, treeRouteIds, unplacedRoutes } = loadFixture(`
+  export { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft } from './src/main/services/routeTree';
+  export { orderRoutesByTree, treeRouteIds, unplacedRoutes } from './src/shared/routeTree';`)
 
 const route = id => ({ id, gameId: 'g', name: id, description: null, color: '#5d82d8',
   type: 'character', lockCondition: null, status: 'NotStarted', playtime: 0 })

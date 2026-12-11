@@ -51,10 +51,10 @@
         <div class="left">
           <h1 ref="titleElement" class="title">
             <span class="title-main">
-              {{ displayTitleParts.main }}
+              <span ref="mainText" class="title-text" :title="displayTitleParts.main">{{ displayTitleParts.main }}</span>
               <span v-if="game.isFanDisc" class="fd-badge" title="Fan Disc">FD</span>
             </span>
-            <span v-if="displayTitleParts.sub" class="title-sub">
+            <span v-if="displayTitleParts.sub" ref="subText" class="title-sub" :title="displayTitleParts.sub">
               {{ displayTitleParts.sub }}
             </span>
           </h1>
@@ -240,7 +240,10 @@ watchEffect(onCleanup => {
   const playtime = playtimeElement.value
   if (!root || !title || !launch || !playtime) return
 
-  const observer = new ResizeObserver(updateCompactContent)
+  const observer = new ResizeObserver(() => {
+    fitTitleLines()
+    updateCompactContent()
+  })
   observer.observe(root)
   observer.observe(title)
   observer.observe(launch)
@@ -248,6 +251,29 @@ watchEffect(onCleanup => {
   updateCompactContent()
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
+
+// 从主题字号重新测量，窗口变宽或切换到短标题时可恢复原字号。
+function fitTitle(el: HTMLElement, minimum: number) {
+  el.style.removeProperty('font-size')
+  if (!el.clientWidth || el.scrollWidth <= el.clientWidth) return
+  let low = minimum
+  let high = Math.floor(parseFloat(getComputedStyle(el).fontSize))
+  while (low < high) {
+    const size = Math.ceil((low + high) / 2)
+    el.style.fontSize = `${size}px`
+    if (el.scrollWidth > el.clientWidth) high = size - 1
+    else low = size
+  }
+  el.style.fontSize = `${low}px`
+}
+
+const mainText = ref<HTMLElement | null>(null)
+const subText = ref<HTMLElement | null>(null)
+
+function fitTitleLines() {
+  if (mainText.value) fitTitle(mainText.value, 18)
+  if (subText.value) fitTitle(subText.value, 12)
+}
 
 const pageScrollTop = ref(0)
 // 在原返回按钮离开窗口前接管导航，不改变正文高度，避免顶栏出现时跳动。
@@ -312,7 +338,7 @@ const scoreLine = computed(() => {
 // 我的评分（1–10，点击数值打开编辑框）；整数展示一位小数
 const personalScoreText = computed(() => {
   const score = game.value?.record.personalScore
-  if (score == null) return '-'
+  if (score == null) return '暂无'
   return Number.isInteger(score) ? score.toFixed(1) : String(score)
 })
 
@@ -333,6 +359,8 @@ const handleLaunchToggle = async () => {
 
 // 封面加载失败时退回占位图，新地址不受旧失败记录影响。
 const failedCover = ref('')
+watch([displayTitleParts, () => game.value?.isFanDisc], fitTitleLines, { flush: 'post' })
+
 const coverImage = computed(() => {
   const path = game.value?.media?.coverPath
   return path && path !== failedCover.value ? path : ''
@@ -512,7 +540,7 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
   /* 封面在卡片外，卡片高度只由信息区决定，不受封面高度牵制。 */
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 24px;
   margin: 0;
 }
@@ -522,15 +550,22 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
 .left {
   flex: 1;
   min-width: 0;
-  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 10px;
+  padding: 12px 24px;
   border: 1px solid var(--theme-border);
   border-radius: 18px;
   background: var(--theme-surface);
   box-shadow: 0 12px 35px var(--theme-shadow);
 }
-.title { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; overflow-wrap: anywhere; }
-.title-main { color: var(--theme-text); font-size: clamp(23px, 2.4vw, 34px); font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
+.title { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.title-main { display: flex; align-items: center; color: var(--theme-text); font-size: clamp(23px, 2.4vw, 34px); font-weight: 600; line-height: 1.3; letter-spacing: -.025em; }
+.title-text, .title-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title-text { flex: 0 1 auto; min-width: 0; }
 .fd-badge {
+  flex: none;
   display: inline-flex;
   align-items: center;
   margin-left: 8px;
@@ -544,8 +579,8 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
   letter-spacing: .04em;
   vertical-align: middle;
 }
-.title-sub { color: var(--theme-text-muted); font-size: 15px; font-weight: 400; line-height: 1.5; }
-.action-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.title-sub { color: var(--theme-text-muted); font-size: 15px; font-weight: 400; line-height: 1.35; }
+.action-row { display: flex; align-items: center; gap: 10px; }
 .launch-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 148px; height: 42px; padding: 0 23px; border: 0; border-radius: 10px; background: var(--theme-action); color: var(--theme-on-action); font-size: 13px; font-weight: 600; box-shadow: 0 5px 14px var(--theme-accent-shadow); }
 .launch-btn:hover { background: var(--theme-action-hover); box-shadow: 0 6px 18px var(--theme-accent-shadow); }
 .launch-btn.running { background: var(--theme-danger-action); }
@@ -580,7 +615,7 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
 .game-page::-webkit-scrollbar-thumb { background: var(--theme-border-strong); border-radius: 6px; }
 @media (max-width: 900px) {
   .top-section { gap: 20px; }
-  .left { padding: 16px 20px; }
+  .left { padding: 8px 20px; gap: 8px; }
   .right { flex-basis: 122px; width: 122px; }
   .cover-img, .cover-placeholder { width: 122px; height: 170px; }
 }
@@ -590,7 +625,7 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
   .page-content.has-series-switch {
     padding-top: calc(var(--page-top) + var(--back-size) + var(--back-gap) - 4px);
   }
-  .top-section { flex-direction: column; gap: 12px; }
+  .top-section { flex-direction: column; align-items: flex-start; gap: 12px; }
   .right { flex-basis: auto; margin-top: 0; }
   .cover-img, .cover-placeholder { width: 90px; height: 124px; }
   .left { width: 100%; padding: 14px 18px; }

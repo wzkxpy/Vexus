@@ -1,21 +1,11 @@
 // Run with ELECTRON_RUN_AS_NODE=1 using the project's Electron executable.
 // 验证 schema 版本管理：新库建表、触发器维护时长、重复启动幂等、高版本库拒绝打开。
 const assert = require('node:assert/strict')
-const Module = require('node:module')
-const path = require('node:path')
-const { buildSync } = require('esbuild')
+const loadFixture = require('./load-fixture.cjs')
 const Database = require('better-sqlite3')
 
-const root = path.resolve(__dirname, '..')
-const compiled = buildSync({
-  stdin: { contents: `export { initDatabase } from './src/main/database';`, resolveDir: root },
-  bundle: true, platform: 'node', format: 'cjs', write: false,
-  external: ['better-sqlite3'], tsconfig: path.join(root, 'tsconfig.json')
-}).outputFiles[0].text
-const fixtureModule = new Module(path.join(root, 'db-migrations-fixture.cjs'), module)
-fixtureModule.paths = module.paths
-fixtureModule._compile(compiled, path.join(root, 'db-migrations-fixture.cjs'))
-const { initDatabase } = fixtureModule.exports
+const { initDatabase } = loadFixture(`
+  export { initDatabase } from './src/main/database';`)
 
 const userVersion = db => db.pragma('user_version', { simple: true })
 

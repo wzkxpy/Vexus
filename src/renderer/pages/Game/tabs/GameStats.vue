@@ -10,8 +10,9 @@
     </div>
 
     <div class="chart-panel">
-      <Bar v-if="chartData" :data="chartData" :options="chartOptions" />
+      <Bar v-if="chartData" :data="chartData" :options="chartOptions" :plugins="playtimeTooltip.chartPlugins" />
     </div>
+    <PlaytimeTooltip :content="tooltipContent" @dismiss="playtimeTooltip.hide()" />
 
     <div class="summary">
       <div><span>总时长</span><strong>{{ Math.round(totalPlaytime) }}</strong><small>分钟</small></div>
@@ -26,7 +27,9 @@
 
 <script setup lang="ts">
 import { useChartTheme } from '@/renderer/composables/useChartTheme'
-import { computed, watch } from 'vue'
+import { usePlaytimeTooltip } from '@/renderer/composables/usePlaytimeTooltip'
+import PlaytimeTooltip from '@/renderer/components/PlaytimeTooltip.vue'
+import { computed, shallowRef, watch } from 'vue'
 import { Bar } from 'vue-chartjs'
 import {
   Chart,
@@ -75,70 +78,81 @@ watch(
   { immediate: true }
 )
 
-const dailyParts = computed(() => sessions.value.flatMap(splitSessionByLocalDay))
-
-const dailyPlaytime = computed(() => {
-  const secondsByDate: Record<string, number> = {}
-  for (const part of dailyParts.value) {
-    secondsByDate[part.date] = (secondsByDate[part.date] || 0) + part.seconds
-  }
-
-  const minutesByDate: Record<string, number> = {}
-  for (const [date, seconds] of Object.entries(secondsByDate)) {
-    minutesByDate[date] = Math.round(seconds / 60)
-  }
-  return minutesByDate
-})
-
 const chartTheme = useChartTheme()
+const playtimeTooltip = usePlaytimeTooltip()
+const { content: tooltipContent } = playtimeTooltip
+const hiddenRoutes = shallowRef(new Set<string>())
 
-const chartData = computed<ChartData<'bar'>>(() => {
-  const routeIds = new Set(gameRoutes.value.map(item => item.id))
-  const dates = new Set<string>()
-  const secondsByRoute = new Map<string, Map<string, number>>()
-  const unassigned = new Map<string, number>()
+interface PlaytimeSegment {
+  routeId: string | null
+  seconds: number
+}
 
-  const addSeconds = (bucket: Map<string, number>, date: string, value: number) => {
-    bucket.set(date, (bucket.get(date) ?? 0) + value)
-  }
+const routesById = computed(() => new Map(gameRoutes.value.map(item => [item.id, item])))
 
-  for (const part of dailyParts.value) {
-    const date = part.date
-    dates.add(date)
-    if (part.routeId && routeIds.has(part.routeId)) {
-      let bucket = secondsByRoute.get(part.routeId)
-      if (!bucket) {
-        bucket = new Map()
-        secondsByRoute.set(part.routeId, bucket)
-      }
-      addSeconds(bucket, date, part.seconds)
+const dailySegments = computed(() => {
+  const days = new Map<string, PlaytimeSegment[]>()
+  const routesPlayed = new Set<string>()
+  const orderedParts = sessions.value
+    .map(session => {
+      const start = Date.parse(session.startedAt ?? '')
+      return { session, start: Number.isFinite(start) ? start : Number.MAX_SAFE_INTEGER }
+    })
+    // 无开始时间的记录排在当天有时间的记录之后，并保留原有相对顺序。
+    .sort((a, b) => a.start - b.start)
+    .flatMap(({ session }) => splitSessionByLocalDay(session))
+
+  for (const part of orderedParts) {
+    let segments = days.get(part.date)
+    if (!segments) {
+      segments = []
+      days.set(part.date, segments)
+    }
+    if (part.seconds <= 0) continue
+
+    const routeId = part.routeId && routesById.value.has(part.routeId) ? part.routeId : null
+    if (routeId) routesPlayed.add(routeId)
+    const previous = segments.at(-1)
+    // 只合并相邻的同线路记录，保留当天切出线路后再回来的顺序。
+    if (previous && previous.routeId === routeId) {
+      previous.seconds += part.seconds
     } else {
-      addSeconds(unassigned, date, part.seconds)
+      segments.push({ routeId, seconds: part.seconds })
     }
   }
+  return { days, routesPlayed }
+})
 
-  const labels = [...dates].sort()
-  const datasets: ChartData<'bar'>['datasets'] = gameRoutes.value
-    .filter(item => secondsByRoute.has(item.id))
-    .map(item => ({
-      label: item.name,
-      data: labels.map(date => Math.round((secondsByRoute.get(item.id)?.get(date) ?? 0) / 60)),
-      backgroundColor: getRouteColor(item),
-      stack: 'playtime',
-      maxBarThickness: 34
+const legendRoutes = computed(() => gameRoutes.value.filter(item => dailySegments.value.routesPlayed.has(item.id)))
+
+const chartDays = computed(() =>
+  [...dailySegments.value.days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, segments]) => ({
+      date,
+      segments: segments.filter(segment => !segment.routeId || !hiddenRoutes.value.has(segment.routeId))
     }))
+)
 
-  if (unassigned.size > 0) {
-    // 未归属时长计入堆叠柱和悬停提示，无标签的数据集不进入图例。
-    datasets.push({
-      data: labels.map(date => Math.round((unassigned.get(date) ?? 0) / 60)),
-      backgroundColor: chartTheme.value.label,
-      stack: 'playtime',
-      maxBarThickness: 34
-    })
-  }
+function segmentRoute(routeId: string | null) {
+  return routeId ? routesById.value.get(routeId) : undefined
+}
 
-  return { labels, datasets }
+const chartData = computed<ChartData<'bar'>>(() => {
+  const days = chartDays.value
+  const segmentCount = days.reduce((count, day) => Math.max(count, day.segments.length), 0)
+  // Chart.js 对整张图使用同一堆叠顺序。数据集按柱段位置排列，每天单独决定线路和颜色。
+  const datasets = Array.from({ length: segmentCount }, (_, index) => ({
+    label: String(index),
+    data: days.map(day => day.segments[index] ? day.segments[index].seconds / 60 : null),
+    backgroundColor: days.map(day => {
+      const item = segmentRoute(day.segments[index]?.routeId ?? null)
+      return item ? getRouteColor(item) : chartTheme.value.label
+    }),
+    stack: 'playtime',
+    maxBarThickness: 34
+  }))
+  return { labels: days.map(day => day.date), datasets }
 })
 
 const chartOptions = computed<ChartOptions<'bar'>>(() => ({
@@ -148,26 +162,36 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
     legend: {
       display: true,
       position: 'bottom',
+      onClick(_event, item) {
+        const id = legendRoutes.value[item.index ?? -1]?.id
+        if (!id) return
+        const routes = new Set(hiddenRoutes.value)
+        if (!routes.delete(id)) routes.add(id)
+        hiddenRoutes.value = routes
+      },
       labels: {
         boxWidth: 10,
         boxHeight: 10,
         color: chartTheme.value.label,
-        font: { size: 10 },
-        filter: (item, data) => item.datasetIndex !== undefined
-          && data.datasets[item.datasetIndex]?.label !== undefined
+        font: { family: chartTheme.value.fontFamily, size: 10 },
+        generateLabels: () => legendRoutes.value.map((item, index) => ({
+          index,
+          text: item.name,
+          fillStyle: getRouteColor(item),
+          hidden: hiddenRoutes.value.has(item.id)
+        }))
       }
     },
-    tooltip: {
-      mode: 'index',
-      intersect: false,
-      filter: item => (item.parsed.y ?? 0) > 0,
-      callbacks: {
-        label(item) {
-          const duration = `${item.parsed.y} 分钟`
-          return item.dataset.label ? `${item.dataset.label}: ${duration}` : duration
-        }
-      }
-    }
+    tooltip: playtimeTooltip.chartOptions(item => {
+      const segment = chartDays.value[item.dataIndex].segments[item.datasetIndex]
+      const route = segmentRoute(segment.routeId)
+      const minutes = Math.floor(segment.seconds / 60)
+      const seconds = segment.seconds % 60
+      const value = minutes > 0
+        ? `${minutes} 分钟${seconds ? ` ${seconds} 秒` : ''}`
+        : `${seconds} 秒`
+      return { label: route?.name, value, color: route && getRouteColor(route) }
+    })
   },
   scales: {
     x: {
@@ -177,7 +201,7 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
       // category 轴的 tickValue 是索引，需经 getLabelForValue 还原为日期标签
       ticks: {
         color: chartTheme.value.label,
-        font: { size: 10 },
+        font: { family: chartTheme.value.fontFamily, size: 10 },
         callback: function (value) {
           return String(this.getLabelForValue(Number(value))).replace(/^\d{4}-/, '')
         }
@@ -188,7 +212,7 @@ const chartOptions = computed<ChartOptions<'bar'>>(() => ({
       stacked: true,
       beginAtZero: true,
       grid: { color: chartTheme.value.grid },
-      ticks: { color: chartTheme.value.label, font: { size: 10 } },
+      ticks: { color: chartTheme.value.label, font: { family: chartTheme.value.fontFamily, size: 10 } },
       border: { display: false }
     }
   }
@@ -203,7 +227,7 @@ const avgSession = computed(() => {
   return Math.round(totalPlaytime.value / playCount.value)
 })
 const avgDaily = computed(() => {
-  const days = Object.keys(dailyPlaytime.value).length
+  const days = dailySegments.value.days.size
   if (!days) return 0
   return Math.round(totalPlaytime.value / days)
 })
