@@ -5,6 +5,7 @@ import { useRouteStore } from './route.store'
 
 export const useSessionStore = defineStore('session', {
   state: () => ({
+    statsRevision: 0,
     sessionsByGame: {} as Record<string, Session[]>,
     loadedGames: new Set<string>()
   }),
@@ -24,6 +25,8 @@ export const useSessionStore = defineStore('session', {
     },
 
     async refreshGameSessions(gameId: string) {
+      // 游戏结束或恢复记录后，即使没打开过该游戏的明细，统计也需要重新查询。
+      this.statsRevision++
       if (!this.loadedGames.has(gameId)) return
       const sessions = await window.databaseAPI.getGameSessions(gameId)
       this.sessionsByGame[gameId] = sessions

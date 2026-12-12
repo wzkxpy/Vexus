@@ -224,7 +224,7 @@
 import { useChartTheme } from '@/renderer/composables/useChartTheme'
 import { usePlaytimeTooltip } from '@/renderer/composables/usePlaytimeTooltip'
 import PlaytimeTooltip from '@/renderer/components/PlaytimeTooltip.vue'
-import { computed, onActivated, reactive, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bar } from 'vue-chartjs'
 import {
@@ -241,6 +241,7 @@ import type { Game, PlaytimeGlobals, PlaytimeHeatmapDay, PlaytimeRangeData } fro
 import { formatLocalDate } from '@/shared/utils'
 import { parseLocalDate, weekdayIndex } from '@/shared/utils/playtime'
 import { useGameStore } from '@/renderer/stores/game.store'
+import { useSessionStore } from '@/renderer/stores/session.store'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 
 Chart.register(BarElement, CategoryScale, LinearScale, Tooltip)
@@ -256,6 +257,7 @@ const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周�
 
 const router = useRouter()
 const gameStore = useGameStore()
+const sessionStore = useSessionStore()
 const settingsStore = useSettingsStore()
 
 const tabs: { label: string; value: TabValue }[] = [
@@ -327,11 +329,12 @@ const previousPeriod = computed<DateRange | null>(() => {
   return value && period ? shiftRange(value, period, -1) : null
 })
 
+const asOf = ref(new Date())
 const isCurrentPeriod = computed(() => {
   const value = activeGranularity.value
   const period = currentPeriod.value
   if (!value || !period) return false
-  return period.start === periodRange(value, new Date()).start
+  return period.start === periodRange(value, asOf.value).start
 })
 
 function shiftPeriod(delta: number) {
@@ -368,14 +371,17 @@ const rangeData = ref<PlaytimeRangeData | null>(null)
 const globalsError = ref('')
 const rangeError = ref('')
 let rangeRequestId = 0
+let globalsRequestId = 0
 
 async function loadGlobals() {
+  const requestId = ++globalsRequestId
   globalsError.value = ''
   try {
-    globals.value = await window.databaseAPI.getPlaytimeGlobals()
+    const result = await window.databaseAPI.getPlaytimeGlobals()
+    if (requestId === globalsRequestId) globals.value = result
   } catch (error) {
     console.error('Failed to load playtime globals:', error)
-    globalsError.value = '统计数据加载失败'
+    if (requestId === globalsRequestId) globalsError.value = '统计数据加载失败'
   }
 }
 
@@ -399,9 +405,9 @@ async function loadRange() {
   }
 }
 
-// 页面保活：再次进入时恢复滚动位置并刷新统计；首次激活只加载一次。
+// 保活期间不在后台查询，返回时再刷新当前选中的统计周期。
 let savedScrollTop = 0
-let firstActivation = true
+let active = false
 
 function handleContentScroll() {
   if (contentElement.value) savedScrollTop = contentElement.value.scrollTop
@@ -411,15 +417,21 @@ function restoreContentScroll() {
   if (contentElement.value) contentElement.value.scrollTop = savedScrollTop
 }
 
-onActivated(() => {
-  restoreContentScroll()
-  if (firstActivation) {
-    firstActivation = false
-    void loadGlobals()
-    return
-  }
+function refreshStats() {
+  asOf.value = new Date()
   void loadGlobals()
   if (activeGranularity.value) void loadRange()
+}
+
+onActivated(() => {
+  active = true
+  restoreContentScroll()
+  refreshStats()
+})
+onDeactivated(() => { active = false })
+
+watch(() => sessionStore.statsRevision, () => {
+  if (active) refreshStats()
 })
 
 watch(currentPeriod, period => {
@@ -501,7 +513,7 @@ const dailyAverageSeconds = computed(() => {
   if (!period || rangeTotalSeconds.value <= 0) return 0
   let days: number
   if (isCurrentPeriod.value) {
-    const today = formatLocalDate(new Date())
+    const today = formatLocalDate(asOf.value)
     days = diffDays(period.start, today < period.end ? today : period.end) + 1
   } else {
     days = diffDays(period.start, period.end) + 1
