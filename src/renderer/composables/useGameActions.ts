@@ -27,7 +27,7 @@ export function useGameActions() {
         showError('无法启动游戏', '找不到游戏启动程序，文件可能已移动或删除。')
         return false
       }
-      runtimeStore.start(game.id) // 记录运行状态
+      runtimeStore.start(game.id, result.startedAtMs)
       return true
     } catch (err: any) {
       showError('无法启动游戏', err.message?.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') || '启动失败')
@@ -37,7 +37,6 @@ export function useGameActions() {
 
   // 停止游戏
   const stopGame = async (game: Game) => {
-    console.log('stop game:', game)
     if (!game.exePath) {
       showError('无法停止游戏', '该游戏尚未配置启动程序')
       return
@@ -46,8 +45,6 @@ export function useGameActions() {
       await window.launchAPI.stopGame(game.id, game.exePath)
     } catch (err: any) {
       showError('无法停止游戏', err.message?.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') || '请稍后重试。')
-    } finally {
-      runtimeStore.stop() // 记录运行状态
     }
   }
 

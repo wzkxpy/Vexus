@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 export const useUIStore = defineStore('ui', () => {
+  const recoveryOpen = ref(false)
   const currentPage = ref<'library' | 'game' | 'dashboard' | 'settings'>('library')
   const activeModal = ref<string | null>(null) // [null, 'add-game', 'session', 'media', 'character-sort', 'edit-*', 'titleSplit']
 
@@ -36,6 +37,7 @@ export const useUIStore = defineStore('ui', () => {
     showError,
     confirmDeletion,
     answerDialog,
+    recoveryOpen,
     currentPage,
     activeModal
   }

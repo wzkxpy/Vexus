@@ -1,10 +1,9 @@
 // src/main/services/monitor.ts
 import { BrowserWindow } from 'electron'
 import { execFile } from 'child_process'
-import { Session } from '@/shared/types'
+import type { SessionCheckpoint } from '@/shared/types'
 import type { SessionService } from '../database/session.service'
 import type { RouteRepository } from '../database/route.repo'
-import { formatLocalDate } from '../../shared/utils';
 import { logger } from '../logger'
 import { getSetting } from '../settings'
 
@@ -14,7 +13,10 @@ export class GameMonitor {
   private routeId: string | null
   private timer: NodeJS.Timeout | null = null
   private startedAtMs: number = 0
-  private endedAtMs: number = 0
+  private readonly sessionId = crypto.randomUUID()
+  private checkpointTimer: NodeJS.Timeout | null = null
+  private checkpointFailed = false
+  private checking = false
   private active = false
   private sessionService: SessionService
   private routeRepo: RouteRepository
@@ -37,17 +39,23 @@ export class GameMonitor {
   public async start() {
     if (this.active) {
       logger.warn('monitor', 'session already running', { gameId: this.gameId })
-      return
+      return this.startedAtMs
     }
     this.active = true
     this.startedAtMs = Date.now() // 毫秒时间戳 number
+    this.checkpoint()
+    this.checkpointTimer = setInterval(() => this.checkpoint(), 30_000)
     this.timer = setInterval(() => {
       // setInterval 不消费 checkProcess 的 Promise，必须显式接住异常。
+      // 启动器交接时 PID 集合可能暂时为空，禁止下一轮提前结算。
+      if (this.checking) return
+      this.checking = true
       void this.checkProcess().catch(error => {
         logger.warn('monitor', 'process check failed', { gameId: this.gameId, error })
-      })
+      }).finally(() => { this.checking = false })
     }, this.INTERVAL)
     logger.debug('monitor', 'started', { gameId: this.gameId, pids: this.getPidList() })
+    return this.startedAtMs
   }
 
   private async checkProcess() {
@@ -63,6 +71,7 @@ export class GameMonitor {
           logger.warn('monitor', 'failed to find heirs', { pid, error })
           return [] as number[]
         });
+        if (!this.active) return
         if (children.length > 0) {
           children.forEach(childPid => {
             this.pids.add(childPid);
@@ -110,56 +119,56 @@ export class GameMonitor {
       clearInterval(this.timer)
       this.timer = null
     }
-    
-    this.endedAtMs = Date.now()
-    const duration = Math.floor((this.endedAtMs - this.startedAtMs) / 1000) // seconds
-    // 只丢弃自动记录；手动与导入记录不经过这里，不受该阈值影响。
-    const ignoreShortSessionSeconds = getSetting('ignoreShortSessionSeconds')
-    if (ignoreShortSessionSeconds > 0 && duration < ignoreShortSessionSeconds) {
-      logger.info('playtime', 'short auto session ignored', {
-        gameId: this.gameId,
-        duration,
-        thresholdSeconds: ignoreShortSessionSeconds
-      })
-      return
-    }
-    const playDate = formatLocalDate(new Date(this.startedAtMs));
-    // 线路可能在游戏运行期间被删除，保留下时长而不是让记录写入失败。
-    const routeId = this.routeId && this.routeRepo.belongsToGame(this.routeId, this.gameId)
-      ? this.routeId
-      : null
 
-    const session: Session = {
-      id: crypto.randomUUID(),
-      gameId: this.gameId,
-      routeId,
-      routeTag: null,
-      playDate: playDate,
-      duration: duration,
-      startedAt: new Date(this.startedAtMs).toISOString(), // number -> ISO string
-      endedAt: new Date(this.endedAtMs).toISOString(),
-      source: 'auto'
-    }
+    if (this.checkpointTimer) clearInterval(this.checkpointTimer)
+    this.checkpointTimer = null
     try {
-      this.sessionService.addSession(session)
-      logger.info('playtime', 'session saved', {
-        gameId: this.gameId,
-        routeId,
-        playDate: playDate,
-        startedAt: session.startedAt,
-        endedAt: session.endedAt,
-        duration
-      })
+      const point = this.snapshot()
+      if (point.duration < getSetting('ignoreShortSessionSeconds')) {
+        this.sessionService.ignoreCheckpoint(point.id)
+        return
+      }
+      // 即使最终快照失败，也应尝试直接提交正式记录。
+      try {
+        this.sessionService.saveCheckpoint(point, true)
+      } catch (error) {
+        logger.warn('playtime', 'final checkpoint failed', error)
+      }
+      this.sessionService.commitAutomatic(point)
+      logger.info('playtime', 'session saved', { gameId: point.gameId, duration: point.duration })
     } catch (error) {
-      // 落库失败仍要通知渲染进程，避免界面一直停留在“运行中”。
-      logger.error('playtime', 'session save failed', {
-        gameId: this.gameId,
-        routeId,
-        playDate: playDate,
-        duration,
-        error
-      })
+      logger.error('playtime', 'session save failed', { gameId: this.gameId, error })
+      this.notifyError('本次游玩未能结算，请在「设置 → 游戏 → 待恢复的游玩记录」中查看。若未显示，请重启后重试。')
     }
+  }
+
+  private snapshot(): SessionCheckpoint {
+    const end = Math.max(this.startedAtMs, Date.now())
+    return {
+      id: this.sessionId, gameId: this.gameId,
+      routeId: this.routeId && this.routeRepo.belongsToGame(this.routeId, this.gameId) ? this.routeId : null,
+      startedAt: new Date(this.startedAtMs).toISOString(), endedAt: new Date(end).toISOString(),
+      duration: Math.floor((end - this.startedAtMs) / 1000)
+    }
+  }
+
+  public checkpoint() {
+    if (!this.active) return
+    try {
+      this.sessionService.saveCheckpoint(this.snapshot())
+      this.checkpointFailed = false
+    } catch (error) {
+      if (!this.checkpointFailed) {
+        logger.warn('playtime', 'checkpoint failed', error)
+        this.notifyError('自动保存失败，计时仍在继续。Vexus 将在 30 秒后重试。')
+      }
+      this.checkpointFailed = true
+    }
+  }
+
+  private notifyError(message: string) {
+    const win = BrowserWindow?.getAllWindows?.()[0]
+    if (win && !win.isDestroyed()) win.webContents.send('session:checkpointError', message)
   }
 
   private isPidAlive(pid: number): boolean {
@@ -177,6 +186,7 @@ export class GameMonitor {
     return new Promise((resolve, reject) => {
       execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
         windowsHide: true,
+        timeout: 15000,
         maxBuffer: 10 * 1024 * 1024
       }, (error, stdout, stderr) => {
         if (error) {

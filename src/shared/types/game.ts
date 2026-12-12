@@ -5,7 +5,7 @@ export type GameMediaType = typeof GAME_MEDIA_TYPES[number]
 export type UpdateMedia = (gameId: string, type: GameMediaType, sourcePath: string | null) => Promise<string | null>
 
 export type LaunchGameResult =
-  | { success: true; pid: number }
+  | { success: true; pid: number; startedAtMs: number }
   | { success: false; reason: 'missing-executable' }
 
 export interface Game {

@@ -9,12 +9,12 @@ const { initDatabase } = loadFixture(`
 
 const userVersion = db => db.pragma('user_version', { simple: true })
 
-// 1. 新库：建表、版本号为 1、触发器维护时长与最后运行时间、重复启动幂等。
+// 1. 新库：建表、版本号为 2、触发器维护时长与最后运行时间、重复启动幂等。
 {
   const db = new Database(':memory:')
   try {
     initDatabase(db)
-    assert.equal(userVersion(db), 1)
+    assert.equal(userVersion(db), 2)
     db.prepare(`INSERT INTO games (id, original_title) VALUES ('g', 'G')`).run()
     db.prepare(`INSERT INTO sessions (id, game_id, local_date, started_at, ended_at, duration, source)
       VALUES ('s', 'g', '2026-01-01', '2026-01-01T10:00:00.000Z', '2026-01-01T11:00:00.000Z', 3600, 'auto')`).run()
@@ -22,8 +22,11 @@ const userVersion = db => db.pragma('user_version', { simple: true })
     assert.equal(game.session_playtime, 3600)
     assert.equal(game.session_count, 1)
     assert.equal(game.last_run_at, '2026-01-01T11:00:00.000Z')
+    db.exec('DROP TABLE session_checkpoints; PRAGMA user_version = 1')
     initDatabase(db)
-    assert.equal(userVersion(db), 1)
+    initDatabase(db)
+    assert.equal(userVersion(db), 2)
+    assert.equal(db.prepare('SELECT COUNT(*) FROM session_checkpoints').pluck().get(), 0)
     assert.equal(db.prepare(`SELECT session_playtime FROM games WHERE id = 'g'`).get().session_playtime, 3600)
     console.log('Passed: fresh database, triggers, repeated startup')
   } finally {

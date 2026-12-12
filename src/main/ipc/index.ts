@@ -9,7 +9,7 @@ import * as path from 'path'
 import { GameService } from '../database/game.service'
 import { SessionOverlapError, SessionService } from '../database/session.service'
 import { Game, NewGame, Route, RouteStatus, RouteTree, Session, GAME_METADATA_SECTIONS } from '@/shared/types'
-import type { GameMediaType, AppInfo, BackupExportResult, GameMetadataSection, ProviderSource, SessionSaveResult } from '@/shared/types'
+import type { RecoveryEdit, GameMediaType, AppInfo, BackupExportResult, GameMetadataSection, ProviderSource, SessionSaveResult } from '@/shared/types'
 import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
@@ -192,6 +192,9 @@ export function registerDBIPC(
     return gameService.deleteSeries(name)
   })
   // Session
+  handle('session:getPending', () => sessionService.listPending(getSetting('ignoreShortSessionSeconds')))
+  handle('session:recover', (_, id: string, edit?: RecoveryEdit) => sessionService.recover(id, edit))
+  handle('session:discard', (_, id: string) => sessionService.discardPending(id))
   handle('getGameSessions', (_, gameid: string) => {
     return sessionService.getGameSessions(gameid)
   })

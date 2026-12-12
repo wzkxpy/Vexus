@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 
 export const useRuntimeStore = defineStore('runtime', {
   state: () => ({
-    runningGameId: null as string | null
+    runningGameId: null as string | null,
+    startedAtMs: null as number | null
   }),
 
   getters: {
@@ -13,12 +14,14 @@ export const useRuntimeStore = defineStore('runtime', {
   },
 
   actions: {
-    start(gameId: string) {
+    start(gameId: string, startedAtMs: number) {
       this.runningGameId = gameId
+      this.startedAtMs = startedAtMs
     },
 
     stop() {
       this.runningGameId = null
+      this.startedAtMs = null
     }
   }
 })

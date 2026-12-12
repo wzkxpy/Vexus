@@ -1,5 +1,5 @@
 // src/main/main.ts
-import { app, BrowserWindow, dialog, Menu, nativeImage, protocol, Tray, type MessageBoxOptions } from 'electron';
+import { app, BrowserWindow, dialog, powerMonitor, Menu, nativeImage, protocol, Tray, type MessageBoxOptions } from 'electron';
 import { createWindow } from './window';
 import { registerWindowIPC, registerDBIPC, registerLaunchIPC, registerProviderIPC, registerSettingsIPC, registerFileIPC, registerClipboardIPC, registerBackupIPC, registerLogIPC } from './ipc';
 import Database from 'better-sqlite3'
@@ -22,7 +22,7 @@ import { VoiceActorAliasService } from './services/voiceActorAlias';
 import { BackupService } from './services/backup';
 import { getLogDir, initLogger, logger } from './logger';
 import { syncAutoLaunchState } from './services/autoLaunch';
-import { finalizeActiveGame, isGameRunning, quitActiveGame } from './services/launch';
+import { checkpointActiveGame, finalizeActiveGame, isGameRunning, quitActiveGame } from './services/launch';
 
 initLogger()
 
@@ -117,6 +117,7 @@ async function requestQuit() {
     app.quit()
   } catch (error) {
     logger.error('app', 'quit flow failed', error)
+    dialog.showErrorBox('退出失败', '无法结束游戏，请在游戏内退出后重试。')
   } finally {
     quitPromptOpen = false
   }
@@ -186,6 +187,9 @@ async function bootstrap() {
   const routeTreeService = new RouteTreeService(routeService, routeTreeStore)
   const gameService = new GameService(gameRepo, mediaService, voiceActorAliasService, routeTreeStore)
   const sessionRepo = new SessionRepository(db)
+  // 已取得单实例锁，启动前留下的运行中检查点才可以恢复。
+  sessionRepo.markInterrupted()
+  powerMonitor.on('suspend', checkpointActiveGame)
   const sessionService = new SessionService(sessionRepo, routeRepo)
   const sessionImportService = new SessionImportService(sessionService)
   const backupService = new BackupService(db, app.getPath('userData'), app.getVersion())

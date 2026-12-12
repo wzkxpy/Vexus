@@ -1,4 +1,4 @@
-import { Session, SessionSource } from '@/shared/types'
+import { Session, SessionSource, SessionCheckpoint } from '@/shared/types'
 import type { Database } from 'better-sqlite3'
 
 export interface SessionStatsRow {
@@ -21,6 +21,45 @@ function toStatsRow(row: any): SessionStatsRow {
 
 export class SessionRepository {
   constructor(private db: Database) {}
+
+  markInterrupted() {
+    this.db.prepare("UPDATE session_checkpoints SET state = 'pending' WHERE state = 'running'").run()
+  }
+
+  saveCheckpoint(point: SessionCheckpoint, state: 'running' | 'pending') {
+    this.db.prepare(`
+      INSERT INTO session_checkpoints (id, game_id, route_id, started_at, checkpoint_at, duration, state)
+      VALUES (@id, @gameId, @routeId, @startedAt, @endedAt, @duration, @state)
+      ON CONFLICT(id) DO UPDATE SET checkpoint_at = excluded.checkpoint_at,
+        duration = excluded.duration, state = excluded.state, route_id = excluded.route_id
+      WHERE session_checkpoints.state = 'running'
+    `).run({ ...point, state })
+  }
+
+  pending(id: string | null = null) {
+    return this.db.prepare(`
+      SELECT c.id, c.game_id AS gameId, c.route_id AS routeId, c.started_at AS startedAt,
+        c.checkpoint_at AS endedAt, c.duration, COALESCE(NULLIF(g.localized_title, ''), g.original_title) AS title
+      FROM session_checkpoints c JOIN games g ON g.id = c.game_id
+      WHERE c.state = 'pending' AND (? IS NULL OR c.id = ?) ORDER BY c.started_at
+    `).all(id, id) as (SessionCheckpoint & { title: string })[]
+  }
+
+  recoveryRoutes(gameId: string) {
+    return this.db.prepare('SELECT id, name FROM routes WHERE game_id = ?').all(gameId) as { id: string; name: string }[]
+  }
+
+  removeCheckpoint(id: string, state: 'running' | 'pending') {
+    return this.db.prepare('DELETE FROM session_checkpoints WHERE id = ? AND state = ?').run(id, state).changes
+  }
+
+  // 最终检查点先独立提交，正式记录与清理则必须同时成功。
+  commitCheckpoint(id: string, insert: () => void) {
+    this.db.transaction(() => {
+      insert()
+      this.db.prepare('DELETE FROM session_checkpoints WHERE id = ?').run(id)
+    })()
+  }
 
   add(session: Session) {
     const stmt = this.db.prepare(`

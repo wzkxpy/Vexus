@@ -68,6 +68,9 @@
                   <FileText :size="15" />{{ openingFile ? '打开中…' : '配置' }}
                 </button>
               </SettingRow>
+              <SettingRow title="待恢复的游玩记录">
+                <button class="file-btn" type="button" @click="uiStore.recoveryOpen = true">查看记录</button>
+              </SettingRow>
               <SettingRow title="数据备份">
                 <button class="file-btn" type="button" :disabled="exporting" @click="exportBackup">
                   <Download :size="15" />{{ exporting ? exportLabel : '导出' }}
@@ -173,6 +176,7 @@
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, toRaw } from 'vue'
 import { Download, ExternalLink, Eye, EyeOff, FileText, FolderOpen, Gamepad2 } from '@lucide/vue'
 import { APP_THEMES, DEFAULT_THEME, type AppInfo, type AppTheme, type Settings } from '@/shared/types'
+import { useUIStore } from '@/renderer/stores/ui.store'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 
 // 页面内复用的“标题 + 控件”设置行。
@@ -193,6 +197,7 @@ const themeLabels: Record<AppTheme, string> = {
   dark: '深色'
 }
 
+const uiStore = useUIStore()
 const settingsStore = useSettingsStore()
 
 // 与主进程 Settings 保持相同结构；默认值仅用于加载期间兜底。

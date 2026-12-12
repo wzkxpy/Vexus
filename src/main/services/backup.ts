@@ -130,9 +130,11 @@ export class BackupService {
     treeFiles: BackupFile[]
     aliasFile: BackupFile | null
   } {
-    const snapshot = new Database(snapshotPath, { readonly: true })
+    const snapshot = new Database(snapshotPath, { fileMustExist: true })
     const counts: BackupManifest['counts'] = { games: 0, routes: 0, sessions: 0, mediaFiles: 0 }
     try {
+      // 仅修改备份副本，避免恢复备份后把正在游玩的进度误认为崩溃记录。
+      snapshot.prepare("DELETE FROM session_checkpoints WHERE state = 'running'").run()
       const integrity = snapshot.pragma('integrity_check', { simple: true })
       if (integrity !== 'ok') throw new Error('数据库快照校验失败')
 

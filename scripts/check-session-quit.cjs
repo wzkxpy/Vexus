@@ -28,7 +28,7 @@ async function main() {
   })
 
   const sessions = []
-  const sessionService = { addSession: session => sessions.push(session) }
+  const sessionService = { saveCheckpoint() {}, ignoreCheckpoint() {}, commitAutomatic: session => sessions.push(session) }
   const routeRepo = { belongsToGame: () => true }
   const uiCalls = []
   windows.push({
@@ -48,7 +48,7 @@ async function main() {
   assert.equal(sessions[0].duration, 90)
   assert.equal(sessions[0].gameId, 'finalized')
   assert.equal(sessions[0].routeId, 'route-a')
-  assert.equal(sessions[0].source, 'auto')
+  assert.equal(sessions[0].startedAt, new Date(now - 90000).toISOString())
   assert.deepEqual(uiCalls, [], 'finalize 不应触发窗口通知')
   finalized.finalize()
   assert.equal(sessions.length, 1, 'finalize 应幂等')

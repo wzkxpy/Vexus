@@ -13,8 +13,8 @@ let missingOnSpawn = false
 
 async function main() {
   process.kill = () => true
-  const { launchGame, quitActiveGame, isGameRunning, container } = loadFixture(`
-    export { launchGame, quitActiveGame, isGameRunning } from './src/main/services/launch'
+  const { launchGame, stopGame, quitActiveGame, isGameRunning, container } = loadFixture(`
+    export { launchGame, stopGame, quitActiveGame, isGameRunning } from './src/main/services/launch'
     export { container } from './src/main/container'`, {
     electron: { app: { isPackaged: true, getPath: () => tempRoot } },
     '../settings': { getSetting: () => 0 },
@@ -34,7 +34,7 @@ async function main() {
   })
 
   const sessions = []
-  container.register('sessionService', { addSession: session => sessions.push(session) })
+  container.register('sessionService', { saveCheckpoint() {}, ignoreCheckpoint() {}, commitAutomatic: session => sessions.push(session) })
   container.register('routeRepo', {
     getPlayingRouteId: () => null,
     belongsToGame: () => true
@@ -43,7 +43,9 @@ async function main() {
     getGame: () => null
   })
 
+  const beforeLaunch = Date.now()
   const first = await launchGame('game-a', process.execPath)
+  assert.ok(first.startedAtMs >= beforeLaunch && first.startedAtMs <= Date.now())
   assert.equal(first.success, true)
   assert.equal(first.pid, 424242)
   assert.equal(isGameRunning(), true)
@@ -57,10 +59,17 @@ async function main() {
   )
   assert.equal(spawnCount, 1, '运行中不应再 spawn')
 
+  process.kill = () => { throw Object.assign(new Error('denied'), { code: 'EPERM' }) }
+  await assert.rejects(() => stopGame('game-a', process.execPath), /无法结束游戏/)
+  await assert.rejects(() => quitActiveGame(), /无法结束游戏/)
+  assert.equal(isGameRunning(), true)
+  assert.equal(sessions.length, 0)
+  process.kill = () => true
   await quitActiveGame()
   assert.equal(isGameRunning(), false)
   assert.equal(isGameRunning('game-a'), false)
   assert.equal(sessions.length, 1)
+  assert.equal(Date.parse(sessions[0].startedAt), first.startedAtMs)
 
   const results = await Promise.allSettled([
     launchGame('game-c', process.execPath),

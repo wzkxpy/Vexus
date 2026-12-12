@@ -19,3 +19,21 @@ export interface Session {
   duration: number
   source: SessionSource
 }
+
+// 持久化时间统一为 UTC ISO 8601，duration 为整秒。
+export interface SessionCheckpoint {
+  id: string
+  gameId: string
+  routeId: string | null
+  startedAt: string
+  endedAt: string
+  duration: number
+}
+
+export interface PendingSession extends SessionCheckpoint {
+  title: string
+  routes: { id: string; name: string }[]
+  short: boolean
+}
+
+export type RecoveryEdit = Pick<SessionCheckpoint, 'startedAt' | 'endedAt' | 'routeId'>

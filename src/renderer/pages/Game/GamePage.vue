@@ -60,11 +60,19 @@
           </h1>
           
           <div class="action-row">
-            <button ref="launchElement" class="launch-btn" :class="{ running: isRunning }" :disabled="launchPending || launchBlocked" :aria-busy="launchPending" @click="handleLaunchToggle">
-              <Square v-if="isRunning" :size="13" fill="currentColor" />
-              <Play v-else :size="15" fill="currentColor" />
-              {{ launchPending ? '启动中…' : isRunning ? '停止游戏' : '启动游戏' }}
-            </button>
+            <div ref="launchElement" class="launch-control">
+              <template v-if="isRunning && runtimeStore.startedAtMs !== null">
+                <GameTimer :started-at-ms="runtimeStore.startedAtMs" />
+                <button class="launch-btn running stop-btn" :disabled="launchPending" :aria-busy="launchPending"
+                  aria-label="停止游戏" title="停止游戏" @click="handleLaunchToggle">
+                  <Square :size="15" fill="currentColor" aria-hidden="true" />
+                </button>
+              </template>
+              <button v-else class="launch-btn" :disabled="launchPending || launchBlocked" :aria-busy="launchPending" @click="handleLaunchToggle">
+                <Play :size="15" fill="currentColor" />
+                {{ launchPending ? '启动中…' : '启动游戏' }}
+              </button>
+            </div>
             
             <OptionsMenu :items="menuItems" :context="game">
               <template #button>
@@ -173,6 +181,7 @@ import OptionsMenu from '@/renderer/components/OptionsMenu.vue'
 import EditModal from './EditModal.vue'
 import SessionModal from './SessionModal.vue'
 import GameStats from './tabs/GameStats.vue'
+import GameTimer from './GameTimer.vue'
 import GameOverview from './tabs/GameOverview.vue'
 import GameGuide from './tabs/GameGuide.vue'
 import { Game, TitleSplit } from '@/shared/types'
@@ -581,9 +590,12 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
 }
 .title-sub { color: var(--theme-text-muted); font-size: 15px; font-weight: 400; line-height: 1.35; }
 .action-row { display: flex; align-items: center; gap: 10px; }
+.launch-control { display: flex; gap: 6px; }
 .launch-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 148px; height: 42px; padding: 0 23px; border: 0; border-radius: 10px; background: var(--theme-action); color: var(--theme-on-action); font-size: 13px; font-weight: 600; box-shadow: 0 5px 14px var(--theme-accent-shadow); }
 .launch-btn:hover { background: var(--theme-action-hover); box-shadow: 0 6px 18px var(--theme-accent-shadow); }
 .launch-btn.running { background: var(--theme-danger-action); }
+.launch-btn.stop-btn { width: 42px; min-width: 42px; padding: 0; box-shadow: none; }
+.stop-btn:hover:not(:disabled) { filter: brightness(1.1); }
 .launch-btn:disabled { background: var(--theme-surface-muted); color: var(--theme-text-muted); box-shadow: none; cursor: default; }
 .settings-btn { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--theme-border); border-radius: 10px; color: var(--theme-text-muted); background: var(--theme-field); }
 .settings-btn:hover, .edit-btn:hover { background: var(--theme-accent-soft); color: var(--accent); }

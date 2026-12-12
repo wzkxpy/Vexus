@@ -22,6 +22,8 @@ import type {
   RouteStatus,
   RouteTree,
   Session,
+  PendingSession,
+  RecoveryEdit,
   SessionImportResult,
   SessionSaveResult,
   Settings
@@ -41,6 +43,10 @@ declare global {
     },
 
     databaseAPI: {
+      getPendingSessions: () => Promise<PendingSession[]>
+      recoverSession: (id: string, edit?: RecoveryEdit) => Promise<void>
+      discardSession: (id: string) => Promise<void>
+      onCheckpointError: (callback: (message: string) => void) => () => void
       getGame: (id: string) => Promise<Game | null>
       getAllGames: () => Promise<Game[]>
       addGame: (game: NewGame) => Promise<string>

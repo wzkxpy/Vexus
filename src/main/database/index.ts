@@ -3,12 +3,13 @@ import type { Database } from 'better-sqlite3'
 
 // schema 版本号记录在 PRAGMA user_version；结构变更时在 MIGRATIONS 末尾追加新步骤，
 // 不要修改已发布步骤的定义。
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 type Migration = { version: number; up: (db: Database) => void }
 
 const MIGRATIONS: Migration[] = [
-  { version: 1, up: applySchema }
+  { version: 1, up: applySchema },
+  { version: 2, up: addCheckpoints }
 ]
 
 export function initDatabase(db: Database) {
@@ -240,6 +241,31 @@ function applySchema(db: Database) {
         UPDATE games
         SET last_run_at = NEW.ended_at
         WHERE id = NEW.game_id;
+    END;
+  `)
+}
+
+function addCheckpoints(db: Database) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS session_checkpoints (
+      id TEXT PRIMARY KEY NOT NULL,
+      game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      route_id TEXT REFERENCES routes(id) ON DELETE SET NULL,
+      started_at TEXT NOT NULL,
+      checkpoint_at TEXT NOT NULL,
+      duration INTEGER NOT NULL CHECK (duration >= 0),
+      state TEXT NOT NULL CHECK (state IN ('running', 'pending'))
+    );
+
+    -- 恢复较早的会话不能覆盖之后正常结束的游戏时间。
+    DROP TRIGGER IF EXISTS update_game_last_run_after_insert;
+    CREATE TRIGGER update_game_last_run_after_insert
+    AFTER INSERT ON sessions
+    WHEN NEW.source = 'auto' AND NEW.ended_at IS NOT NULL
+    BEGIN
+      UPDATE games SET last_run_at = NEW.ended_at
+      WHERE id = NEW.game_id AND
+        (julianday(last_run_at) IS NULL OR julianday(last_run_at) < julianday(NEW.ended_at));
     END;
   `)
 }

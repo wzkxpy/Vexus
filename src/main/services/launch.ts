@@ -122,15 +122,19 @@ async function startGame(gameId: string, exePath: string): Promise<LaunchGameRes
   // 启动时固定归属线路，运行期间线路状态变化不追溯本次记录。
   const routeId = routeRepo.getPlayingRouteId(gameId)
   gameMonitor = new GameMonitor(gameId, pid, routeId, sessionService, routeRepo)
-  await gameMonitor.start()
+  const startedAtMs = await gameMonitor.start()
   if (magpieLaunch) triggerMagpieHotkey(gameId, pid, magpieLaunch.coldStart)
   logger.info('launch', 'started', { gameId, pid, routeId })
-  return { success: true, pid }
+  return { success: true, pid, startedAtMs }
 }
 
 export function isGameRunning(gameId?: string) {
   if (!gameMonitor?.isActive()) return false
   return gameId ? gameMonitor.getGameId() === gameId : true
+}
+
+export function checkpointActiveGame() {
+  gameMonitor?.checkpoint()
 }
 
 // 退出兜底：只落库，不杀游戏，也不触发窗口通知。
@@ -147,48 +151,28 @@ export function finalizeActiveGame() {
   }
 }
 
-// 托盘退出时同时结束游戏：先静默落库，再杀进程，避免监控定时器在退出过程中触发通知。
-export async function quitActiveGame() {
-  cancelMagpieTrigger()
-  const monitor = gameMonitor
-  if (!monitor) return
+// 进程交接或终止失败时保留监控与检查点，避免提前结算。
+async function terminateGame(monitor: GameMonitor) {
   const pids = monitor.getPidList()
-  try {
-    monitor.finalize()
-  } catch (error) {
-    logger.error('launch', 'failed to finalize game on quit', error)
-  } finally {
-    if (gameMonitor === monitor) gameMonitor = null
+  if (!pids.length || !(await Promise.all(pids.map(killPid))).every(Boolean)) {
+    throw new UserError('无法结束游戏，请稍后重试或在游戏内退出。')
   }
-
-  try {
-    await Promise.all(pids.map(killPid))
-    logger.info('launch', 'quit active game')
-  } catch (error) {
-    logger.error('launch', 'failed to kill game on quit', error)
-  }
+  cancelMagpieTrigger()
 }
 
-// 点击停止
-export async function stopGame(gameId: string, exePath: string) {
-  cancelMagpieTrigger()
+export async function quitActiveGame() {
   const monitor = gameMonitor
-  if (!monitor) {
-    throw new UserError('No running game')
-  }
-  try {
-    const pids = monitor.getPidList()
-    await Promise.all(pids.map(killPid))
-  } catch (err: any) {
-    throw new Error(err.message || '停止游戏失败')
-  } finally {
-    try {
-      monitor.stop()
-    } finally {
-      if (gameMonitor === monitor) gameMonitor = null
-      logger.info('launch', 'stopped', { gameId })
-    }
-  }
+  if (!monitor?.isActive()) return
+  await terminateGame(monitor)
+  finalizeActiveGame()
+}
+
+export async function stopGame(gameId: string, _exePath: string) {
+  const monitor = gameMonitor
+  if (!monitor?.isActive() || monitor.getGameId() !== gameId) throw new UserError('该游戏未在运行。')
+  await terminateGame(monitor)
+  monitor.stop()
+  if (gameMonitor === monitor) gameMonitor = null
   return { success: true }
 }
 

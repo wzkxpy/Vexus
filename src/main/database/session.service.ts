@@ -1,6 +1,6 @@
 import { SessionRepository, type SessionStatsRow } from "./session.repo";
 import { RouteRepository } from "./route.repo";
-import { Session } from "@/shared/types";
+import type { Session, SessionCheckpoint, PendingSession, RecoveryEdit } from "@/shared/types";
 import type { PlaytimeDayRow, PlaytimeGlobals, PlaytimeHeatmapDay, PlaytimeRangeData } from "@/shared/types";
 import { formatLocalDate } from "@/shared/utils";
 import {
@@ -15,7 +15,7 @@ import { UserError } from '../utils/errors';
 
 export class SessionOverlapError extends UserError {
   constructor() {
-    super('与当前游戏其他游玩记录重叠，请调整时间后保存。')
+    super('与当前游戏其他游玩记录的时间重叠，请调整时间后保存。')
   }
 }
 
@@ -24,6 +24,67 @@ export class SessionService {
     private repo: SessionRepository,
     private routeRepo: RouteRepository
   ) {}
+
+  saveCheckpoint(point: SessionCheckpoint, final = false) {
+    this.repo.saveCheckpoint(point, final ? 'pending' : 'running')
+  }
+
+  ignoreCheckpoint(id: string) {
+    this.repo.removeCheckpoint(id, 'running')
+  }
+
+  listPending(threshold: number): PendingSession[] {
+    return this.repo.pending().map(point => ({
+      ...point, short: point.duration < threshold, routes: this.repo.recoveryRoutes(point.gameId)
+    }))
+  }
+
+  discardPending(id: string) {
+    if (typeof id !== 'string' || !this.repo.removeCheckpoint(id, 'pending')) {
+      throw new UserError('该记录已处理或不存在。')
+    }
+  }
+
+  recover(id: string, edit?: RecoveryEdit) {
+    const point = typeof id === 'string' && this.repo.pending(id)[0]
+    if (!point) throw new UserError('该记录已处理或不存在。')
+    if (edit !== undefined) {
+      if (!edit || typeof edit.startedAt !== 'string' || typeof edit.endedAt !== 'string' ||
+          (edit.routeId !== null && (typeof edit.routeId !== 'string' || !this.routeRepo.belongsToGame(edit.routeId, point.gameId)))) {
+        throw new UserError('请检查时间和所选线路。')
+      }
+      const start = Date.parse(edit.startedAt)
+      const end = Date.parse(edit.endedAt)
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end > Date.now() ||
+          end - start > Math.max(31 * 86400000, point.duration * 1000 + 999)) {
+        throw new UserError('请检查起止时间，结束时间不能晚于现在，手动调整最多支持 31 天。')
+      }
+      point.startedAt = new Date(start).toISOString()
+      point.endedAt = new Date(end).toISOString()
+      point.routeId = edit.routeId
+    }
+    this.commitAutomatic(point)
+  }
+
+  commitAutomatic(point: SessionCheckpoint) {
+    const start = Date.parse(point.startedAt)
+    const end = Date.parse(point.endedAt)
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw new UserError('游玩时间无效，请编辑后恢复。')
+    this.repo.commitCheckpoint(point.id, () => {
+      // 普通跨午夜仍是一条记录；超过单条 24 小时上限才按连续区间分段。
+      let from = start
+      do {
+        const to = Math.min(from + 86400000, end)
+        this.addSession({
+          id: from === start ? point.id : crypto.randomUUID(),
+          gameId: point.gameId, routeId: point.routeId, routeTag: null, source: 'auto',
+          startedAt: new Date(from).toISOString(), endedAt: new Date(to).toISOString(),
+          playDate: formatLocalDate(new Date(from)), duration: Math.floor((to - from) / 1000)
+        })
+        from = to
+      } while (from < end)
+    })
+  }
 
   addSession(session: Session) {
     this.validateSession(session)

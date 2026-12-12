@@ -19,6 +19,8 @@ import type {
   RouteStatus,
   RouteTree,
   Session,
+  PendingSession,
+  RecoveryEdit,
   SessionImportResult,
   SessionSaveResult,
   Settings
@@ -37,6 +39,14 @@ const updateMedia: UpdateMedia = (gameId, type, sourcePath) =>
 
 // 数据库相关 API
 contextBridge.exposeInMainWorld('databaseAPI', {
+  getPendingSessions: (): Promise<PendingSession[]> => ipcRenderer.invoke('session:getPending'),
+  recoverSession: (id: string, edit?: RecoveryEdit): Promise<void> => ipcRenderer.invoke('session:recover', id, edit),
+  discardSession: (id: string): Promise<void> => ipcRenderer.invoke('session:discard', id),
+  onCheckpointError: (callback: (message: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, message: string) => callback(message)
+    ipcRenderer.on('session:checkpointError', listener)
+    return () => { ipcRenderer.removeListener('session:checkpointError', listener) }
+  },
   getGame: (id: string): Promise<Game | null> => ipcRenderer.invoke('getGame', id),
   getAllGames: (): Promise<Game[]> => ipcRenderer.invoke('getAllGames'),
   addGame: (game: NewGame): Promise<string> => ipcRenderer.invoke('addGame', game),
