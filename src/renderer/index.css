@@ -23,19 +23,19 @@ body {
 :root {
   font-family: "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Meiryo", sans-serif;
   color-scheme: light;
-  --theme-page: #f4eee3;
-  --theme-surface: #fffaf0;
-  --theme-field: #fffcf6;
-  --theme-surface-muted: #ede4d4;
+  --theme-page: #f7f2ea;
+  --theme-surface: #fffbf4;
+  --theme-field: #fffdf8;
+  --theme-surface-muted: #f1eade;
   --theme-text: #342b21;
   --theme-text-secondary: #534638;
   --theme-text-muted: #6e5e4c;
-  --theme-border: #e1d3be;
+  --theme-border: #e5dac9;
   --theme-border-strong: #a99376;
   --theme-accent: #75502e;
   --theme-action: #795331;
   --theme-action-hover: #634025;
-  --theme-accent-soft: #eee0cb;
+  --theme-accent-soft: #f2e7d8;
   --theme-focus: #936232;
   --theme-success: #376244;
   --theme-warning: #785222;
@@ -64,47 +64,72 @@ body {
 }
 
 :root[data-theme="sage"] {
-  --theme-page: #eaf0eb;
-  --theme-surface: #f6faf5;
-  --theme-field: #fbfdf9;
-  --theme-surface-muted: #dce8de;
+  --theme-page: #eff4f0;
+  --theme-surface: #f9fcf8;
+  --theme-field: #fcfefb;
+  --theme-surface-muted: #e4ede6;
   --theme-text: #23382d;
   --theme-text-secondary: #3f574a;
   --theme-text-muted: #536b5d;
-  --theme-border: #ccdacf;
+  --theme-border: #d4e0d6;
   --theme-border-strong: #8ba394;
   --theme-accent: #2c6457;
   --theme-action: #326658;
   --theme-action-hover: #254f43;
-  --theme-accent-soft: #d6e8df;
+  --theme-accent-soft: #dfede6;
   --theme-focus: #367968;
   --theme-shadow: #253d3119;
   --theme-shadow-strong: #21372e40;
 }
 
+/* 设置加载前也使用默认主题，避免首屏短暂出现羊皮纸底色。 */
+:root:not([data-theme]),
+:root[data-theme="white"] {
+  --theme-page: #f7f7f7;
+  --theme-surface: #ffffff;
+  --theme-field: #fcfcfc;
+  --theme-surface-muted: #eeeeee;
+  --theme-text: #202020;
+  --theme-text-secondary: #464646;
+  --theme-text-muted: #666666;
+  --theme-border: #dedede;
+  --theme-border-strong: #949494;
+  --theme-accent: #333333;
+  --theme-action: #343434;
+  --theme-action-hover: #191919;
+  --theme-accent-soft: #e6e6e6;
+  --theme-focus: #575757;
+  --theme-note: #575757;
+  --theme-shadow: #0000000f;
+  --theme-shadow-strong: #00000029;
+  --theme-scrim: #00000066;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --theme-page: #171a21;
-  --theme-surface: #222631;
-  --theme-field: #1c2029;
-  --theme-surface-muted: #2a303e;
-  --theme-text: #edeef6;
-  --theme-text-secondary: #c1c7d8;
-  --theme-text-muted: #a1acc2;
-  --theme-border: #343d4f;
-  --theme-border-strong: #69758c;
-  --theme-accent: #b6c6ff;
-  --theme-action: #4f60a5;
-  --theme-action-hover: #40508e;
-  --theme-accent-soft: #303957;
-  --theme-focus: #a6bafd;
+  --theme-page: #2a2a2a;
+  --theme-surface: #353535;
+  --theme-field: #303030;
+  --theme-surface-muted: #414141;
+  --theme-text: #f2f2f2;
+  --theme-text-secondary: #d5d5d5;
+  --theme-text-muted: #bcbcbc;
+  --theme-border: #494949;
+  --theme-border-strong: #808080;
+  /* 深灰用于按钮和选中背景，前景强调色也用于深底上的图表线条。 */
+  --theme-accent: #e6e6e6;
+  --theme-action: #5c5c5c;
+  --theme-action-hover: #6b6b6b;
+  --theme-accent-soft: #494949;
+  --theme-focus: #cdcdcd;
   --theme-success: #8ad0a9;
   --theme-warning: #e4bc80;
   --theme-danger: #f4a1a6;
-  --theme-note: #d4aedf;
-  --theme-shadow: #080a113f;
-  --theme-shadow-strong: #06070db3;
+  --theme-note: #c6c6c6;
+  --theme-shadow: #15151533;
+  --theme-shadow-strong: #15151580;
   --theme-highlight: #ffffff16;
+  --theme-scrim: #17171766;
 }
 
 body {

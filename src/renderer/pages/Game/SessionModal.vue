@@ -1,160 +1,147 @@
-<!-- SessionModal.vue -->
 <template>
   <Teleport to="body">
-  <div class="overlay">
-    <div class="modal">
-      <div class="header">
-        <b>游玩记录</b>
-        <button class="close-btn" aria-label="关闭" :disabled="savingExtra || savingSession" @click="requestClose">
-          <X :size="16" />
-        </button>
-      </div>
+    <div class="overlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="session-title">
+        <header class="header">
+          <h2 id="session-title">游玩记录</h2>
+          <button class="icon close-btn" aria-label="关闭" :disabled="savingExtra || savingSession" @click="requestClose">
+            <X :size="15" />
+          </button>
+        </header>
 
-      <div class="session-list">
-
-        <!-- 表头 -->
-        <div class="session-item header-row">
-          <span>日期</span>
-          <span>开始时间</span>
-          <span>结束时间</span>
-          <span>时长</span>
-          <span>线路</span>
-          <span>操作</span>
-        </div>
-
-        <!-- 列表 -->
-        <div v-for="s in sessions" :key="s.id" class="session-item" :inert="savingSession">
-
-          <!-- 日期 -->
-          <input v-if="editingId === s.id" type="date" v-model="edit.playDate" max="2100-12-31" />
-          <span v-else class="value">{{ s.playDate }}</span>
-
-          <!-- start time -->
-          <input v-if="editingId === s.id" type="time" step="1" v-model="edit.startTime" :disabled="mode === 'duration'" />
-          <span v-else class="value">{{ s.startedAt ? formatLocalTime(new Date(s.startedAt)) : '-' }}</span>
-
-          <!-- end time -->
-          <input v-if="editingId === s.id" type="time" step="1" v-model="edit.endTime" :disabled="mode === 'duration'" />
-          <span v-else class="value">{{ s.endedAt ? formatLocalTime(new Date(s.endedAt)) : '-' }}</span>
-
-          <!-- duration -->
-          <input v-if="editingId === s.id" type="number" placeholder="分钟" v-model.number="edit.duration_m"
-            :disabled="mode === 'time'" @keydown="blockInvalidKeys" @input="fixDuration" min="0" max="1440" />
-          <span v-else class="duration">{{ formatDuration(s.duration) }}</span>
-
-          <!-- route -->
-          <select v-if="editingId === s.id" v-model="edit.routeId" class="route-select" aria-label="线路">
-            <option :value="null">未指定</option>
-            <option v-for="item in gameRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-          <span v-else class="value route-value" :class="{ 'route-pending': !s.routeId && s.routeTag }">{{ sessionRouteLabel(s) }}</span>
-
-          <!-- actions -->
-          <div class="actions">
-
-            <button v-if="editingId !== s.id" @click="startEdit(s)">
-              编辑
-            </button>
-
-            <button v-if="editingId === s.id" @click="toggleMode">
-              {{ mode === 'time' ? '按时间' : '按时长' }}
-            </button>
-
-            <button v-if="editingId === s.id" @click="cancel"> 取消
-            </button>
-
-            <button v-if="editingId === s.id" :disabled="savingSession" @click="save">{{ savingSession ? '保存中…' : '保存' }}
-            </button>
-
-            <button v-if="editingId !== s.id" class="danger" @click="removeSession(s)"> 删除
-            </button>
-
+        <div ref="sessionList" class="session-list">
+          <div v-if="!months.length" class="empty">
+            <History :size="32" />
+            <strong>暂无游玩记录</strong>
+            <span>启动游戏后会自动记录，也可以手动新建或导入。</span>
           </div>
+          <section v-for="[month, records] in months" :key="month" class="records">
+            <h3 class="month">{{ month.slice(0, 4) }} 年 {{ Number(month.slice(5)) }} 月</h3>
+            <template v-for="s in records" :key="s.id">
+              <form v-if="editingId === s.id" class="editor" :aria-busy="savingSession" @submit.prevent="save">
+                <div class="editor-heading">
+                  <strong>{{ draftSession ? '新建记录' : '编辑记录' }}</strong>
+                  <div class="mode" role="group" aria-label="记录方式">
+                    <button type="button" :aria-pressed="mode === 'time'" :disabled="savingSession" @click="mode = 'time'">起止时间</button>
+                    <button type="button" :aria-pressed="mode === 'duration'" :disabled="savingSession" @click="mode = 'duration'">仅时长</button>
+                  </div>
+                </div>
+                <div class="fields" :class="{ 'duration-only': mode === 'duration' }">
+                  <label>日期
+                    <input type="date" v-model="edit.playDate" required max="2100-12-31" :disabled="savingSession" />
+                  </label>
+                  <template v-if="mode === 'time'">
+                    <label>开始时间
+                      <input type="time" step="1" v-model="edit.startTime" required :disabled="savingSession" />
+                    </label>
+                    <label>结束时间
+                      <input type="time" step="1" v-model="edit.endTime" required :disabled="savingSession" />
+                    </label>
+                  </template>
+                  <label v-else>时长（分钟）
+                    <input type="number" v-model.number="edit.duration_m" required :disabled="savingSession"
+                      @keydown="blockInvalidKeys" @input="fixDuration" min="0" max="1440" />
+                  </label>
+                  <label>线路
+                    <select v-model="edit.routeId" :disabled="savingSession">
+                      <option :value="null">未指定</option>
+                      <option v-for="item in gameRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="editor-actions">
+                  <span v-if="mode === 'time' && edit.endTime && edit.startTime && edit.endTime < edit.startTime" class="overnight">结束时间为次日</span>
+                  <button type="button" :disabled="savingSession" @click="cancel">取消</button>
+                  <button type="submit" class="primary" :disabled="savingSession || savingExtra">{{ savingSession ? '保存中…' : '保存' }}</button>
+                </div>
+              </form>
 
+              <div v-else class="record">
+                <time class="date" :datetime="s.playDate" :aria-label="s.playDate">
+                  <strong>{{ s.playDate.slice(-2) }}</strong>
+                  {{ weekdayLabel(s.playDate) }}
+                </time>
+                <div class="details">
+                  <div class="period">
+                    <template v-if="s.startedAt && s.endedAt">
+                      <template v-for="(time, index) in [formatLocalTime(new Date(s.startedAt)), formatLocalTime(new Date(s.endedAt))]" :key="index">
+                        <span v-if="index">–</span>
+                        <time :datetime="time">{{ time.slice(0, 5) }}<small class="seconds">{{ time.slice(5) }}</small></time>
+                      </template>
+                      <small v-if="formatLocalDate(new Date(s.startedAt)) !== formatLocalDate(new Date(s.endedAt))">次日</small>
+                    </template>
+                    <template v-else>仅记录时长</template>
+                  </div>
+                  <div class="route" :class="{ pending: !s.routeId && s.routeTag }">
+                    <GitBranch :size="14" aria-hidden="true" />
+                    <span class="route-value" :title="sessionRouteLabel(s)">{{ sessionRouteLabel(s) }}</span>
+                  </div>
+                </div>
+                <span class="duration">
+                  <template v-for="(part, index) in durationParts(s.duration)" :key="part.unit">
+                    {{ index ? ' ' : '' }}{{ part.value }}<small>{{ part.unit }}</small>
+                  </template>
+                </span>
+                <div class="actions">
+                  <button class="icon" title="编辑" :aria-label="`编辑 ${s.playDate} 的记录`"
+                    :disabled="recordsBusy" @click="startEdit(s)"><Pencil :size="14" /></button>
+                  <button class="icon danger" title="删除" :aria-label="`删除 ${s.playDate} 的记录`"
+                    :disabled="recordsBusy" @click="removeSession(s)"><Trash2 :size="14" /></button>
+                </div>
+              </div>
+            </template>
+          </section>
+
+          <section v-if="pendingGroups.length" class="pending-tags" :aria-busy="!!bindingTag">
+            <strong>待绑定线路</strong>
+            <div v-for="group in pendingGroups" :key="group.tag" class="pending-row">
+              <span class="pending-tag" :title="group.tag">{{ group.tag }}</span>
+              <span>{{ group.count }} 条 · {{ formatDuration(group.duration) }}</span>
+              <select :disabled="recordsBusy || !gameRoutes.length"
+                :aria-label="`为「${group.tag}」选择线路`" @change="bindTag(group.tag, $event)">
+                <option value="" selected disabled>{{ gameRoutes.length ? '选择线路…' : '暂无线路' }}</option>
+                <option v-for="item in gameRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
+              </select>
+            </div>
+            <p v-if="bindingError" role="alert">{{ bindingError }}</p>
+          </section>
         </div>
 
-      </div>
-
-      <div v-if="pendingGroups.length" class="pending-tags" :aria-busy="Boolean(bindingTag)">
-        <div class="pending-title">待绑定线路</div>
-        <div v-for="group in pendingGroups" :key="group.tag" class="pending-row">
-          <span class="pending-tag" :title="group.tag">{{ group.tag }}</span>
-          <span class="pending-meta">{{ group.count }} 条 · {{ formatDuration(group.duration) }}</span>
-          <select
-            class="pending-select"
-            :disabled="Boolean(bindingTag)"
-            aria-label="为标签选择线路"
-            @change="bindTag(group.tag, $event)"
-          >
-            <option value="" selected disabled>选择线路…</option>
-            <option v-for="item in gameRoutes" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-        </div>
-        <p v-if="bindingError" class="pending-error" role="alert">{{ bindingError }}</p>
-      </div>
-
-      <p v-if="exportError" class="export-error" role="alert">{{ exportError }}</p>
-
-      <div class="footer-actions">
-        <button class="add-btn" @click="createSession">
-          <Plus :size="14" />
-          新记录
-        </button>
-        <button class="import-btn" @click="showImportModal = true">
-          导入时长
-        </button>
-        <button
-          class="export-btn"
-          :disabled="exporting || !canExport"
-          title="复制游玩记录 JSON 到剪贴板"
-          @click="copyExport"
-        >
-          {{ copied ? '已复制' : exporting ? '导出中…' : '导出' }}
-        </button>
-
-        <div class="extra-playtime-section">
+        <footer class="footer-actions">
+          <div class="record-actions">
+            <button class="primary" :disabled="recordsBusy" @click="createSession">
+              <Plus :size="14" />新记录
+            </button>
+            <button :disabled="recordsBusy" @click="showImportModal = true">
+              <Import :size="14" />导入时长
+            </button>
+            <button :disabled="exporting || !canExport" title="复制游玩记录 JSON 到剪贴板" @click="copyExport">
+              <Check v-if="copied" :size="14" /><Copy v-else :size="14" />
+              {{ copied ? '已复制' : exporting ? '导出中…' : '复制导出' }}
+            </button>
+          </div>
           <div class="extra-playtime-editor">
             <label for="extra-playtime">未记录时长</label>
-            <input
-              id="extra-playtime"
-              v-model="extraMinutes"
-              type="text"
-              inputmode="numeric"
-              :disabled="savingExtra"
-              @input="sanitizeExtraMinutes"
-              @keydown="blockExtraInvalidKeys"
-              @keydown.enter.prevent="saveExtraPlaytime"
-              @keydown.escape.prevent="cancelExtraPlaytime"
-            />
-            <span>min</span>
-            <div class="extra-edit-actions" :class="{ visible: extraDirty }">
-              <button
-                class="extra-confirm"
-                title="保存"
-                aria-label="保存"
-                :disabled="savingExtra || !extraDirty"
-                @click="saveExtraPlaytime"
-              ><Check :size="14" /></button>
-              <button
-                title="撤销"
-                aria-label="撤销"
-                :disabled="savingExtra || !extraDirty"
-                @click="cancelExtraPlaytime"
-              ><X :size="14" /></button>
-            </div>
+            <input id="extra-playtime" v-model="extraMinutes" type="text" inputmode="numeric"
+              :disabled="savingExtra || savingSession" @input="sanitizeExtraMinutes" @keydown="blockExtraInvalidKeys"
+              @keydown.enter.prevent="saveExtraPlaytime" @keydown.escape.prevent="cancelExtraPlaytime" />
+            <span>分钟</span>
+            <template v-if="extraDirty">
+              <button class="icon primary" title="保存" aria-label="保存未记录时长" :disabled="savingExtra || savingSession" @click="saveExtraPlaytime">
+                <Check :size="14" />
+              </button>
+              <button class="icon" title="撤销" aria-label="撤销未记录时长修改" :disabled="savingExtra || savingSession" @click="cancelExtraPlaytime">
+                <X :size="14" />
+              </button>
+            </template>
           </div>
-          <span v-if="extraError" class="extra-error">{{ extraError }}</span>
-        </div>
+          <p v-if="exportError" role="alert">{{ exportError }}</p>
+          <p v-if="extraError" role="alert">{{ extraError }}</p>
+        </footer>
       </div>
-
+      <SessionImportModal v-if="showImportModal" :game-id="game!.id"
+        @close="showImportModal = false" @imported="handleImported" />
     </div>
-    <SessionImportModal
-      v-if="showImportModal"
-      :game-id="game!.id"
-      @close="showImportModal = false"
-      @imported="handleImported"
-    />
-  </div>
   </Teleport>
 </template>
 
@@ -168,7 +155,7 @@ import { buildSessionExport } from '@/shared/sessionExport'
 import type { Session, SessionSource } from '@/shared/types'
 import { useRoute } from 'vue-router'
 import { formatLocalDate, formatLocalTime } from '@/shared/utils'
-import { Check, Plus, X } from '@lucide/vue'
+import { Check, Copy, GitBranch, History, Import, Pencil, Plus, Trash2, X } from '@lucide/vue'
 import SessionImportModal from './SessionImportModal.vue'
 
 const emit = defineEmits(['close'])
@@ -184,12 +171,12 @@ const game = computed(() => {
 })
 const gameRoutes = computed(() => routeStore.getGameRoutes(game.value!.id))
 const routeName = (routeId: string | null) => {
-  if (!routeId) return '未指定'
-  return gameRoutes.value.find(item => item.id === routeId)?.name ?? '未指定'
+  if (!routeId) return '未指定线路'
+  return gameRoutes.value.find(item => item.id === routeId)?.name ?? '未指定线路'
 }
 const sessionRouteLabel = (session: Session) => {
   if (session.routeId) return routeName(session.routeId)
-  return session.routeTag ? `待绑定：${session.routeTag}` : '未指定'
+  return session.routeTag ? `待绑定：${session.routeTag}` : '未指定线路'
 }
 // 新记录默认归入当前游玩中的线路，与自动记录规则一致。
 const defaultRouteId = () =>
@@ -290,16 +277,20 @@ const handleImported = () => {
 /* draft session (未保存) */
 const draftSession = ref<Session | null>(null)
 
-/* session 列表 */
-const sessions = computed(() => {
-  const list = sessionStore.getGameSessions(game.value!.id)
-  if (draftSession.value) {
-    return [...list, draftSession.value]
+const exportSessions = computed(() => sessionStore.getGameSessions(game.value!.id))
+// 只在视图层分组，保留导出顺序。每个月的标题在各自的滚动范围内吸顶。
+const months = computed(() => {
+  const groups = new Map<string, Session[]>()
+  const list = draftSession.value ? [...exportSessions.value, draftSession.value] : exportSessions.value
+  for (const session of list) {
+    const month = session.playDate.slice(0, 7)
+    const records = groups.get(month)
+    if (records) records.push(session)
+    else groups.set(month, [session])
   }
-  return list
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
 })
 
-const exportSessions = computed(() => sessionStore.getGameSessions(game.value!.id))
 const canExport = computed(() => exportSessions.value.some(session => session.duration > 0))
 const pendingGroups = computed(() => {
   const groups = new Map<string, { tag: string; count: number; duration: number }>()
@@ -369,6 +360,13 @@ onBeforeUnmount(() => {
 /* 编辑状态 */
 const editingId = ref<string | null>(null)
 const originalSession = ref<Session | null>(null)
+const recordsBusy = computed(() => !!editingId.value || savingSession.value || !!bindingTag.value || savingExtra.value)
+const sessionList = ref<HTMLElement | null>(null)
+
+// 新建和编辑时将展开的表单滚入可视区域。
+watch(editingId, id => {
+  if (id) sessionList.value?.querySelector('.editor')?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 
 const mode = ref<'time' | 'duration'>('time')
 
@@ -385,14 +383,24 @@ const edit = reactive({
 
 /* 工具 */
 const today = () => formatLocalDate(new Date())
+const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
+function weekdayLabel(playDate: string) {
+  const date = new Date(playDate + 'T12:00:00')
+  return Number.isFinite(date.getTime()) ? weekday.format(date) : ''
+}
 
-const formatDuration = (sec: number) => {
+const durationParts = (sec: number) => {
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
-  if (h > 0) return `${h}h${m}m`
-  if (m > 0) return `${m}m`
-  return `${sec}s`
+  const parts: { value: number; unit: 'h' | 'm' | 's' }[] = []
+  if (h > 0) parts.push({ value: h, unit: 'h' })
+  if (m > 0) parts.push({ value: m, unit: 'm' })
+  if (!parts.length) parts.push({ value: sec, unit: 's' })
+  return parts
 }
+
+const formatDuration = (sec: number) =>
+  durationParts(sec).map(({ value, unit }) => `${value}${unit}`).join(' ')
 
 const blockInvalidKeys = (e: KeyboardEvent) => {
   const invalid = ['e', 'E', '+', '-', '.']
@@ -467,14 +475,6 @@ const cancel = () => {
   draftSession.value = null
   editingId.value = null
   originalSession.value = null
-}
-
-/* 切换模式 */
-const toggleMode = () => {
-  mode.value =
-    mode.value === 'time'
-      ? 'duration'
-      : 'time'
 }
 
 /* 保存 */
@@ -552,399 +552,258 @@ const save = async () => {
 const removeSession = async (s: Session) => {
   const ok = await confirmDeletion('删除游玩记录', `确定删除 ${s.playDate} 的这条游玩记录（${formatDuration(s.duration)}）吗？`)
   if (!ok) return
+  savingSession.value = true
   try {
     await sessionStore.deleteSession(s.id, s.gameId)
     await gameStore.refreshGame(s.gameId)  // 数据库触发器已重算总时长，同步刷新前端缓存
   } catch (error) {
     showError('处理游玩记录时出错', error instanceof Error ? error.message : '请稍后重试。')
+  } finally {
+    savingSession.value = false
   }
 }
 </script>
-
 
 <style scoped>
 .overlay {
   position: fixed;
   inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
   background: var(--theme-scrim);
   backdrop-filter: blur(4px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
 }
 
 .modal {
-  width: min(860px, calc(100vw - 32px));
-  max-height: 85vh;
-  box-sizing: border-box;
+  --inset: 28px;
   display: flex;
   flex-direction: column;
-  background: var(--theme-surface);
-  border-radius: 14px;
-  padding: 24px;
+  width: min(840px, calc(100vw - 48px));
+  max-height: min(780px, calc(100vh - 96px));
   overflow: hidden;
-  box-shadow: 0 20px 40px var(--theme-shadow-strong);
+  border: 1px solid var(--theme-border);
+  border-radius: 16px;
+  background: var(--theme-surface);
+  box-shadow: 0 24px 70px var(--theme-shadow-strong);
+  color: var(--theme-text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  font-size: 18px;
-}
-
-.close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: var(--theme-surface-muted);
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--theme-text-secondary);
-  cursor: pointer;
-  transition: .2s;
-}
-
-.close-btn:hover {
-  background: var(--theme-surface-muted);
-}
-
-.session-list {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.pending-tags {
-  margin-top: 14px;
-  padding: 12px;
-  border: 1px solid var(--theme-warning-border);
-  border-radius: 10px;
-  background: var(--theme-warning-soft);
-}
-
-.pending-title {
-  margin-bottom: 8px;
-  color: var(--theme-warning);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.pending-row {
+.header, .actions, .editor-heading, .editor-actions,
+.footer-actions, .record-actions, .extra-playtime-editor {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.pending-row + .pending-row {
-  margin-top: 8px;
+.header, .footer-actions {
+  flex: none;
+  padding: 12px var(--inset);
 }
+h2 { margin: 0 auto 0 0; font-size: 18px; }
+.empty, .extra-playtime-editor { color: var(--theme-text-muted); }
+.extra-playtime-editor { font-size: 13px; gap: 6px; }
 
-.pending-tag {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 15px;
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--theme-surface-muted);
+  color: var(--theme-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
-  color: var(--theme-warning);
-  font-size: 13px;
-  font-weight: 550;
+  cursor: pointer;
 }
-
-.pending-meta {
-  flex-shrink: 0;
-  color: var(--theme-text-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+button:enabled:hover { background: var(--theme-accent-soft); color: var(--theme-accent); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 2px; }
+.icon { width: 30px; height: 30px; padding: 0; background: transparent; color: var(--theme-text-muted); }
+.close-btn {
+  background: var(--theme-surface-muted);
+  color: var(--theme-text-secondary);
 }
+.primary { background: var(--theme-action); color: var(--theme-on-action); }
+.primary:enabled:hover { background: var(--theme-action-hover); color: var(--theme-on-action); }
+.danger:enabled:hover { background: var(--theme-danger-soft); color: var(--theme-danger); }
 
-.pending-select {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 6px;
-  border: 1px solid var(--theme-warning-border);
-  border-radius: 6px;
-  background: var(--theme-surface);
-  color: var(--theme-warning);
-  font-size: 12px;
+.session-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 46px 0 12px;
+  border-block: 1px solid var(--theme-divider);
+  background: var(--theme-page);
 }
-
-.pending-error {
-  margin: 8px 0 0;
-  color: var(--theme-danger);
-  font-size: 12px;
-}
-
-.route-pending {
-  color: var(--theme-warning);
-}
-
-.session-list::-webkit-scrollbar {
-  width: 6px;
-}
-
+.session-list::-webkit-scrollbar { width: 4px; }
+.session-list::-webkit-scrollbar-button { display: none; height: 0; }
 .session-list::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: var(--theme-border-strong);
 }
-
-/* 表头 */
-.header-row {
+.records { padding: 0 var(--inset); }
+.records:last-child { padding-bottom: 16px; }
+.month {
   position: sticky;
   top: 0;
   z-index: 1;
-  font-weight: 560;
-  font-size: 14px;
+  margin: 0;
+  padding: 12px 0 10px;
+  background: var(--theme-page);
   color: var(--theme-text-secondary);
-}
-
-.session-item {
-  display: grid;
-  grid-template-columns: 128px 108px 108px 92px minmax(80px, 1fr) minmax(170px, auto);
-  min-width: 780px;
-  gap: 10px;
-  align-items: center;
-
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--theme-field);
-  border: 1px solid var(--theme-border);
-
-  transition: .15s;
-}
-
-.session-item:hover {
-  background: var(--theme-surface-muted);
-}
-
-/* 值显示 */
-.value {
   font-size: 14px;
-  color: var(--theme-text);
+  font-weight: 600;
+  line-height: 20px;
 }
-
-/* duration 标签 */
-.duration {
-  display: inline-block;
+.record, .editor {
+  background: var(--theme-surface);
+  border: 1px solid var(--theme-divider);
+  border-radius: 13px;
+  box-shadow: 0 2px 5px var(--theme-shadow);
+}
+.record + .record, .record + .editor, .editor + .record { margin-top: 6px; }
+.record {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 11px 18px;
+}
+.record:hover, .record:focus-within { border-color: var(--theme-accent-border); }
+.date {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 2px;
+  height: 48px;
+  border-radius: 10px;
   background: var(--theme-accent-soft);
   color: var(--theme-accent);
-  padding: 4px 8px;
-  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.date strong { font-size: 19px; font-weight: 650; }
+.period, .duration { font-size: 16px; font-weight: 600; }
+.period { line-height: 1.35; }
+.period span { margin-inline: 7px; color: var(--theme-text-muted); font-weight: 400; }
+.period time { white-space: nowrap; }
+.seconds { font-size: 11px; font-weight: 400; color: var(--theme-text-muted); }
+.period > small { margin-left: 5px; font-size: 13px; color: var(--theme-accent); }
+.route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
   font-size: 13px;
-  font-weight: 500;
+  color: var(--theme-text-muted);
 }
-
-/* 输入框 */
-input {
-  border: 1px solid var(--theme-border-strong);
-  border-radius: 6px;
-  padding: 5px 8px;
-  font-size: 14px;
-  transition: .15s;
+.route svg { flex: none; }
+.duration { color: var(--theme-accent); white-space: nowrap; }
+.duration small { font-size: 12px; font-weight: 400; }
+.actions { padding-left: 16px; border-left: 1px solid var(--theme-divider); gap: 4px; }
+.actions .icon { border-radius: 6px; }
+.route-value, .pending-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pending, .overnight { color: var(--theme-warning); }
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 46px 20px;
+  text-align: center;
+  line-height: 1.6;
 }
+.empty strong { color: var(--theme-text); font-size: 15px; }
 
-.session-item input,
-.session-item select {
+.editor {
+  padding: 20px var(--inset);
+  border-color: var(--theme-accent-border);
+}
+.editor-heading { justify-content: space-between; }
+.mode { display: flex; padding: 3px; background: var(--theme-surface-muted); border-radius: 8px; }
+.mode button { height: 30px; padding: 0 10px; font-size: 14px; border-radius: 6px; }
+.mode [aria-pressed="true"] {
+  background: var(--theme-surface);
+  box-shadow: 0 1px 4px var(--theme-shadow);
+  color: var(--theme-accent);
+  font-weight: 600;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr 1.25fr;
+  gap: 12px;
+  margin: 20px 0;
+}
+.fields.duration-only { grid-template-columns: 1fr 1fr 1.5fr; }
+.fields label { display: grid; gap: 6px; min-width: 0; color: var(--theme-text-secondary); font-size: 14px; }
+input, select {
   width: 100%;
   min-width: 0;
-  box-sizing: border-box;
-}
-
-.route-select {
+  height: 38px;
+  padding: 0 8px;
   border: 1px solid var(--theme-border-strong);
-  border-radius: 6px;
-  padding: 5px 8px;
-  font-size: 14px;
+  border-radius: 7px;
   background: var(--theme-surface);
-  transition: .15s;
+  color: var(--theme-text);
+  font-size: 15px;
 }
-
-.route-select:focus {
+input:focus, select:focus-visible {
   outline: none;
   border-color: var(--theme-focus);
-  box-shadow: 0 0 0 2px var(--theme-focus-ring);
+  box-shadow: 0 0 0 3px var(--theme-focus-ring);
 }
+.editor-actions { justify-content: flex-end; flex-wrap: wrap; }
+.editor-actions button { min-width: 80px; height: 36px; }
+.overnight { margin-right: auto; font-size: 14px; }
 
-.route-value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.pending-tags {
+  margin: 12px var(--inset);
+  padding: 12px;
+  border: 1px solid var(--theme-warning-border);
+  border-radius: 10px;
+  color: var(--theme-warning);
+  background: var(--theme-warning-soft);
 }
-
-input:focus {
-  outline: none;
-  border-color: var(--theme-focus);
-  box-shadow: 0 0 0 2px var(--theme-focus-ring);
-}
-
-input:disabled {
-  background: var(--theme-surface-muted);
-}
-
-/* 按钮区 */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.actions button {
-  white-space: nowrap;
-}
-
-/* 默认按钮 */
-button {
-  border: none;
-  border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 13px;
-  cursor: pointer;
-  background: var(--theme-surface-muted);
-  transition: .15s;
-}
-button:hover {
-  background: var(--theme-border-strong);
-}
-
-/* 添加按钮 */
-.add-btn {
-  display: inline-flex;
+.pending-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(120px, 36%);
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  width: 120px;
-  background: var(--theme-action);
-  color: var(--theme-on-action);
-  border: none;
-  padding: 7px;
-  border-radius: 8px;
-  cursor: pointer;
-  margin-bottom: 8px;
+  gap: 10px;
+  margin-top: 8px;
 }
-.add-btn:hover {
-  background: var(--theme-action-hover);
-}
+.pending-row span:nth-child(2) { font-size: 14px; color: var(--theme-text-muted); }
+.footer-actions { flex-wrap: wrap; justify-content: space-between; }
+.record-actions { flex-wrap: wrap; }
+.record-actions button { height: 32px; padding: 0 12px; gap: 5px; font-size: 13px; }
+/* 补偿中文按钮文字与图标的视觉中心偏差。 */
+.record-actions button svg { transform: translateY(1.5px); }
+.extra-playtime-editor input { width: 80px; height: 32px; font-size: 13px; text-align: right; }
+[role="alert"] { flex-basis: 100%; margin: 6px 0 0; color: var(--theme-danger); font-size: 14px; }
 
-.footer-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex-shrink: 0;
-  margin-top: 16px;
+@media (max-width: 800px) {
+  .modal { --inset: 18px; width: calc(100vw - 32px); }
+  .record { gap: 14px; padding-inline: 14px; }
+  .fields, .fields.duration-only { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .duration-only label:last-child { grid-column: 1 / -1; }
 }
-
-.footer-actions .add-btn {
-  margin-bottom: 0;
+@media (max-width: 740px) {
+  .extra-playtime-editor { flex-basis: 100%; flex-wrap: wrap; }
 }
-
-.import-btn {
-  color: var(--theme-accent);
-  background: var(--theme-accent-soft);
+@media (max-width: 640px) {
+  .record { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px 10px; }
+  .details { grid-column: 2 / -1; }
+  .duration { grid-column: 2; }
+  .actions { padding: 0; border: 0; }
+  .pending-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pending-row select { grid-column: 1 / -1; }
 }
-
-.import-btn:hover {
-  background: var(--theme-accent-soft);
-}
-
-.export-btn {
-  color: var(--theme-accent);
-  background: var(--theme-surface-muted);
-}
-
-.export-btn:hover:not(:disabled) {
-  background: var(--theme-surface-muted);
-}
-
-.export-btn:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
-.export-error {
-  margin: 12px 0 0;
-  color: var(--theme-danger);
-  font-size: 12px;
-}
-
-.extra-playtime-section {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.extra-playtime-editor {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  color: var(--theme-text-secondary);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.extra-playtime-editor input {
-  width: 96px;
-  box-sizing: border-box;
-}
-
-.extra-edit-actions {
-  width: 60px;
-  display: flex;
-  gap: 4px;
-  visibility: hidden;
-}
-
-.extra-edit-actions.visible {
-  visibility: visible;
-}
-
-.extra-edit-actions button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-}
-
-.extra-edit-actions .extra-confirm {
-  color: var(--theme-on-action);
-  background: var(--theme-success-action);
-}
-
-.extra-edit-actions .extra-confirm:hover {
-  background: var(--theme-success-action);
-}
-
-.extra-error {
-  color: var(--theme-danger);
-  font-size: 12px;
-}
-
-/* 保存按钮 */
-.actions button:nth-child(3) {
-  background: var(--theme-success-action);
-  color: var(--theme-on-action);
-}
-.actions button:nth-child(3):hover {
-  background: var(--theme-success-action);
-}
-
-/* 删除按钮 */
-.danger {
-  background: var(--theme-danger-soft);
-  color: var(--theme-danger);
-}
-.danger:hover {
-  background: var(--theme-danger-soft);
+@media (max-width: 460px) {
+  .fields, .fields.duration-only { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

@@ -30,21 +30,24 @@
               <span class="kpi-label">今日游玩</span>
               <Clock class="kpi-icon" :size="16" :stroke-width="1.8" />
             </div>
-            <span class="kpi-value">{{ todayText }}</span>
+            <span class="kpi-value"><KpiTime :text="todayText" /></span>
           </section>
           <section class="card kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">连续游玩</span>
               <Flame class="kpi-icon" :size="16" :stroke-width="1.8" />
             </div>
-            <span class="kpi-value">{{ streakText }}</span>
+            <span class="kpi-value">
+              <template v-if="globals">{{ globals.streakDays }}<small>天</small></template>
+              <template v-else>—</template>
+            </span>
           </section>
           <section class="card kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">累计游玩</span>
               <Hourglass class="kpi-icon" :size="16" :stroke-width="1.8" />
             </div>
-            <span class="kpi-value">{{ totalText }}</span>
+            <span class="kpi-value"><KpiTime :text="totalText" /></span>
           </section>
           <section class="card kpi-card">
             <div class="kpi-header">
@@ -116,7 +119,7 @@
           <section class="card">
             <div class="card-header"><h2>星期分布</h2></div>
             <div class="chart-panel small">
-              <Bar :data="weekdayChartData" :options="distributionChartOptions" :plugins="playtimeTooltip.chartPlugins" />
+              <Line :data="weekdayChartData" :options="weekdayChartOptions" :plugins="playtimeTooltip.chartPlugins" />
             </div>
           </section>
         </div>
@@ -146,25 +149,25 @@
           <section class="card kpi-card">
             <span class="kpi-label">总时长</span>
             <div class="kpi-value-line">
-              <span class="kpi-value">{{ formatSeconds(rangeTotalSeconds) }}</span>
+              <span class="kpi-value"><KpiTime :text="formatSeconds(rangeTotalSeconds)" /></span>
               <span v-if="yearComparison" class="kpi-delta" :class="yearComparison.direction">
                 <TrendingUp v-if="yearComparison.direction === 'up'" :size="13" :stroke-width="2" />
                 <TrendingDown v-else :size="13" :stroke-width="2" />
-                {{ yearComparison.text }}
+                <span><KpiTime :text="yearComparison.text" /></span>
               </span>
             </div>
           </section>
           <section class="card kpi-card">
             <span class="kpi-label">游戏天数</span>
-            <span class="kpi-value">{{ playedDayCount }}</span>
+            <span class="kpi-value">{{ playedDayCount }}<small>天</small></span>
           </section>
           <section class="card kpi-card">
             <span class="kpi-label">日均时长</span>
-            <span class="kpi-value">{{ formatSeconds(dailyAverageSeconds) }}</span>
+            <span class="kpi-value"><KpiTime :text="formatSeconds(dailyAverageSeconds)" /></span>
           </section>
           <section class="card kpi-card">
             <span class="kpi-label">游玩游戏数</span>
-            <span class="kpi-value">{{ rangeGames.length }}</span>
+            <span class="kpi-value">{{ rangeGames.length }}<small>部</small></span>
           </section>
         </div>
 
@@ -224,12 +227,14 @@
 import { useChartTheme } from '@/renderer/composables/useChartTheme'
 import { usePlaytimeTooltip } from '@/renderer/composables/usePlaytimeTooltip'
 import PlaytimeTooltip from '@/renderer/components/PlaytimeTooltip.vue'
-import { computed, onActivated, onDeactivated, reactive, ref, watch } from 'vue'
+import { computed, h, onActivated, onDeactivated, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Bar } from 'vue-chartjs'
+import { Bar, Line } from 'vue-chartjs'
 import {
   Chart,
   BarElement,
+  LineElement,
+  PointElement,
   CategoryScale,
   LinearScale,
   Tooltip,
@@ -244,7 +249,7 @@ import { useGameStore } from '@/renderer/stores/game.store'
 import { useSessionStore } from '@/renderer/stores/session.store'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
 
-Chart.register(BarElement, CategoryScale, LinearScale, Tooltip)
+Chart.register(BarElement, LineElement, PointElement, CategoryScale, LinearScale, Tooltip)
 
 type RangeGranularity = 'week' | 'month' | 'year'
 type TabValue = 'overview' | RangeGranularity
@@ -458,6 +463,10 @@ function formatSeconds(seconds: number): string {
   return hours > 0 ? `${hours}h${minutes}m` : `${minutes}m`
 }
 
+// 沿用全局时长格式，仅在指标卡中为单位单独排版。
+const KpiTime = ({ text }: { text: string }) =>
+  text.split(/([hm])/).map(part => part === 'h' || part === 'm' ? h('small', part) : part)
+
 // 总览数字
 const gameCount = computed(() => gameStore.games.length)
 const totalPlaytimeSeconds = computed(() =>
@@ -467,7 +476,6 @@ const totalPlaytimeSeconds = computed(() =>
   )
 )
 const todayText = computed(() => (globals.value ? formatSeconds(globals.value.todaySeconds) : '—'))
-const streakText = computed(() => (globals.value ? `${globals.value.streakDays} 天` : '—'))
 const totalText = computed(() => formatSeconds(totalPlaytimeSeconds.value))
 
 // 范围聚合
@@ -602,21 +610,21 @@ const rangeChartData = computed<ChartData<'bar'>>(() => {
   }
 })
 
-function buildBarOptions(
+function buildChartOptions<T extends 'bar' | 'line' = 'bar'>(
   tooltipSeconds: (value: number) => number,
   yTickLabel: (value: string | number) => string,
   showEveryDayLabel = false,
   tooltipTitle?: (label: string) => string
-): ChartOptions<'bar'> {
+) {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    animation: false,
+    animation: false as const,
     plugins: {
       legend: { display: false },
-      tooltip: playtimeTooltip.chartOptions(item => ({
+      tooltip: playtimeTooltip.chartOptions<T>(item => ({
         label: '游玩时长',
-        value: formatSeconds(tooltipSeconds(item.parsed.y ?? 0))
+        value: formatSeconds(tooltipSeconds(Number(item.raw)))
       }), item => tooltipTitle?.(item.label) ?? item.label)
     },
     scales: {
@@ -641,19 +649,19 @@ function buildBarOptions(
 }
 
 // 范围图以分钟为数值（月报横轴逐日标注），分布图以小时为数值。
-const barChartOptions = computed(() => buildBarOptions(minutes => Math.round(minutes * 60), value => String(value)))
-const dayChartOptions = computed(() => buildBarOptions(
+const barChartOptions = computed(() => buildChartOptions(minutes => Math.round(minutes * 60), value => String(value)))
+const dayChartOptions = computed(() => buildChartOptions(
   minutes => Math.round(minutes * 60),
   value => String(value),
   true,
   label => `${label}日`
 ))
-const distributionChartOptions = computed(() => buildBarOptions(
+const weekdayChartOptions = computed(() => buildChartOptions<'line'>(
   hours => Math.round(hours * 3600),
   value => `${value}h`
 ))
 const yearChartOptions = computed<ChartOptions<'bar'>>(() => ({
-  ...distributionChartOptions.value,
+  ...buildChartOptions(hours => Math.round(hours * 3600), value => `${value}h`),
   interaction: { mode: 'nearest', intersect: true },
   onHover(_event, elements) {
     const month = elements[0]?.index
@@ -669,7 +677,7 @@ const yearChartOptions = computed<ChartOptions<'bar'>>(() => ({
     switchTab('month')
   }
 }))
-const hourChartOptions = computed(() => buildBarOptions(
+const hourChartOptions = computed(() => buildChartOptions(
   hours => Math.round(hours * 3600),
   value => `${value}h`,
   false,
@@ -698,15 +706,18 @@ const hourChartData = computed<ChartData<'bar'>>(() => {
   }
 })
 
-const weekdayChartData = computed<ChartData<'bar'>>(() => {
+const weekdayChartData = computed<ChartData<'line'>>(() => {
   const seconds = globals.value?.weekdaySeconds ?? new Array<number>(7).fill(0)
   return {
     labels: WEEKDAY_LABELS,
     datasets: [{
       data: seconds.map(value => Math.round(value / 360) / 10),
-      backgroundColor: chartTheme.value.accent,
-      borderRadius: 3,
-      maxBarThickness: 34
+      borderColor: chartTheme.value.accent,
+      borderWidth: 2,
+      pointBackgroundColor: chartTheme.value.accent,
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      cubicInterpolationMode: 'monotone'
     }]
   }
 })
@@ -898,14 +909,15 @@ function openGame(id: string) {
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-.kpi-value small {
-  margin-left: 3px;
+.kpi-value :deep(small) {
+  margin-inline: 2px 3px;
   color: var(--theme-text-muted);
   font-size: 12px;
   font-weight: 400;
 }
 .kpi-value-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
 }
@@ -916,6 +928,7 @@ function openGame(id: string) {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.kpi-delta :deep(small) { font-size: 10px; }
 .kpi-delta.up {
   color: var(--theme-danger);
 }

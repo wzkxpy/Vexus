@@ -11,9 +11,10 @@
         <span v-if="playtimeScrolledPast" class="compact-playtime">{{ formattedPlaytime }}</span>
         <button v-if="launchScrolledPast" class="launch-btn compact-launch" :class="{ running: isRunning }" :disabled="launchPending || launchBlocked"
           :aria-busy="launchPending"
-          :aria-label="launchPending ? '启动中' : isRunning ? '停止游戏' : launchBlocked ? '已有游戏在运行中，无法启动' : '启动游戏'"
+          :aria-label="isRunning ? '停止游戏' : launchBlocked ? '已有游戏在运行中，无法启动' : launchLabel"
           @click="handleLaunchToggle">
           <Square v-if="isRunning" :size="13" fill="currentColor" />
+          <FolderOpen v-else-if="needsPath" :size="16" />
           <Play v-else :size="15" fill="currentColor" />
         </button>
       </header>
@@ -69,8 +70,9 @@
                 </button>
               </template>
               <button v-else class="launch-btn" :disabled="launchPending || launchBlocked" :aria-busy="launchPending" @click="handleLaunchToggle">
-                <Play :size="15" fill="currentColor" />
-                {{ launchPending ? '启动中…' : '启动游戏' }}
+                <FolderOpen v-if="needsPath" :size="16" />
+                <Play v-else :size="15" fill="currentColor" />
+                {{ launchLabel }}
               </button>
             </div>
             
@@ -186,7 +188,7 @@ import GameOverview from './tabs/GameOverview.vue'
 import GameGuide from './tabs/GameGuide.vue'
 import { Game, TitleSplit } from '@/shared/types'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, CircleDot, Clock, Gamepad2, Pencil, Play, Settings, Square, Star } from '@lucide/vue'
+import { ArrowLeft, CircleDot, Clock, FolderOpen, Gamepad2, Pencil, Play, Settings, Square, Star } from '@lucide/vue'
 import router from '@/renderer/router'
 import MediaModal from './MediaModal.vue'
 import ExternalIdsModal from './ExternalIdsModal.vue'
@@ -353,10 +355,14 @@ const personalScoreText = computed(() => {
 
 // 游戏启动 / 停止
 const isRunning = computed(() => runtimeStore.isGameRunning(game.value?.id || ''))
-const launchBlocked = computed(() => runtimeStore.isRunning && !isRunning.value)
+const needsPath = computed(() => !isRunning.value && !game.value?.exePath?.trim())
+// 其他游戏运行时仍可配置路径，只限制实际启动。
+const launchBlocked = computed(() => runtimeStore.isRunning && !isRunning.value && !needsPath.value)
 const launchPending = ref(false)
+const launchLabel = computed(() => needsPath.value ? '配置路径' : launchPending.value ? '启动中…' : '启动游戏')
 const handleLaunchToggle = async () => {
   if (!game.value || launchPending.value || launchBlocked.value) return
+  if (needsPath.value) return openEdit('exePath')
   launchPending.value = true
   try {
     if (isRunning.value) await gameActions.stopGame(game.value)

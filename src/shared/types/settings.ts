@@ -15,9 +15,9 @@ export interface AppInfo {
   issuesUrl: string
 }
 
-export const APP_THEMES = ['parchment', 'sage', 'dark'] as const
+export const APP_THEMES = ['white', 'parchment', 'sage', 'dark'] as const
 export type AppTheme = typeof APP_THEMES[number]
-export const DEFAULT_THEME: AppTheme = 'parchment'
+export const DEFAULT_THEME: AppTheme = 'white'
 
 export function isAppTheme(value: unknown): value is AppTheme {
   return APP_THEMES.some(theme => theme === value)
@@ -45,8 +45,6 @@ export interface Settings {
   // 游戏排序设置
   gameSortType: GameSortType
   gameSortOrder: 'asc' | 'desc'
-  // 游戏库显示设置
-  librarySeriesMode: boolean
   // 游玩记录设置
   ignoreShortSessionSeconds: number // 低于该时长（秒）的自动记录不保存；0 为关闭
 }

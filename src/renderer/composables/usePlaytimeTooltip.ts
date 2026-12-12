@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import type { Plugin, TooltipItem, TooltipOptions } from 'chart.js'
+import type { TooltipItem, TooltipOptions } from 'chart.js'
 
 export interface PlaytimeTooltipRow {
   label?: string
@@ -30,21 +30,23 @@ export function usePlaytimeTooltip() {
     content.value = null
   }
 
-  const chartPlugins: Plugin<'bar'>[] = [{
+  const hideChartTooltip = ({ canvas }: { canvas: HTMLCanvasElement }) => hide(canvas)
+  const chartPlugins = [{
     id: 'playtime-tooltip-lifecycle',
-    beforeUpdate: chart => hide(chart.canvas),
-    beforeDestroy: chart => hide(chart.canvas)
+    beforeUpdate: hideChartTooltip,
+    beforeDestroy: hideChartTooltip
   }]
 
-  function chartOptions(
-    row: (item: TooltipItem<'bar'>) => PlaytimeTooltipRow,
-    title: (item: TooltipItem<'bar'>) => string = item => item.label
-  ): Partial<TooltipOptions<'bar'>> {
+  function chartOptions<T extends 'bar' | 'line' = 'bar'>(
+    row: (item: TooltipItem<T>) => PlaytimeTooltipRow,
+    title: (item: TooltipItem<T>) => string = item => item.label
+  ): Partial<TooltipOptions<T>> {
     return {
       enabled: false,
       mode: 'index',
       intersect: false,
-      filter: item => (item.parsed.y ?? 0) > 0,
+      // 时长图的数据点均为数值，空白分段为 null。
+      filter: item => Number(item.raw) > 0,
       external({ chart, tooltip }) {
         const items = tooltip.dataPoints
         if (!tooltip.opacity || !items?.length) {

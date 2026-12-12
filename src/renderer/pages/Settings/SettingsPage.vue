@@ -194,6 +194,7 @@ const sections = [
 const themeLabels: Record<AppTheme, string> = {
   parchment: '羊皮纸',
   sage: '雾松绿',
+  white: '云雾白',
   dark: '深色'
 }
 
@@ -201,7 +202,7 @@ const uiStore = useUIStore()
 const settingsStore = useSettingsStore()
 
 // 与主进程 Settings 保持相同结构；默认值仅用于加载期间兜底。
-const form = reactive<Settings>({ autoLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', librarySeriesMode: false, ignoreShortSessionSeconds: 0 })
+const form = reactive<Settings>({ autoLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', ignoreShortSessionSeconds: 0 })
 const loading = ref(true), showToken = ref(false), activeSection = ref('general')
 const aliasError = ref(''), openingFile = ref(false)
 const openingLogs = ref(false), logsError = ref('')
