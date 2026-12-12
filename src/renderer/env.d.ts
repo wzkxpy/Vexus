@@ -18,6 +18,7 @@ import type {
   PlaytimeRangeData,
   ProviderSectionResult,
   ProviderSource,
+  GameEntrySite,
   Route,
   RouteStatus,
   RouteTree,
@@ -105,6 +106,7 @@ declare global {
     },
     
     providerAPI: {
+      openGameEntry: (gameId: string, source: GameEntrySite) => Promise<void>
       searchGames: (source: ProviderSource, keyword: string) => Promise<GameCandidate[]>
       fetchGame: (source: ProviderSource, subjectId: string) => Promise<GameCandidate | null>
       buildGame: (source: ProviderSource, sourceId: string) => Promise<NewGame>

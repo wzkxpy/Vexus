@@ -83,6 +83,15 @@
                 </button>
               </template>
             </OptionsMenu>
+            <OptionsMenu :items="websiteItems" class="website-menu">
+              <template #button="{ expanded }">
+                <button class="settings-btn website-btn" type="button" title="外部网站"
+                  aria-label="外部网站" aria-haspopup="menu" :aria-expanded="expanded"
+                  :aria-busy="openingEntry !== null">
+                  <Globe :size="17" />
+                </button>
+              </template>
+            </OptionsMenu>
           </div>
 
           <!-- 游玩数据 -->
@@ -108,9 +117,9 @@
             </div>
             <div class="score-section" v-if="game.externalScore">
               <span class="score-title" title="网站评分"><Star :size="14" aria-hidden="true" /></span>
-              <span class="score-values">{{ scoreLine }}</span>
-              <button class="edit-btn" aria-label="编辑评分" title="编辑" @click="openEdit('externalScore')">
-                <Pencil :size="13" />
+              <button type="button" class="score-values" title="编辑网站评分"
+                :aria-label="`编辑网站评分：${scoreLine}`" @click="openEdit('externalScore')">
+                {{ scoreLine }}
               </button>
             </div>
             <div class="score-section">
@@ -188,7 +197,9 @@ import GameOverview from './tabs/GameOverview.vue'
 import GameGuide from './tabs/GameGuide.vue'
 import { Game, TitleSplit } from '@/shared/types'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, CircleDot, Clock, FolderOpen, Gamepad2, Pencil, Play, Settings, Square, Star } from '@lucide/vue'
+import { ArrowLeft, CircleDot, Clock, FolderOpen, Gamepad2, Globe, Play, Settings, Square, Star } from '@lucide/vue'
+import { GAME_ENTRY_SITES, type GameEntrySite } from '@/shared/types'
+import { gameEntryUrl } from '@/shared/utils/gameLinks'
 import router from '@/renderer/router'
 import MediaModal from './MediaModal.vue'
 import ExternalIdsModal from './ExternalIdsModal.vue'
@@ -222,6 +233,39 @@ function switchSeriesGame(id: string) {
   router.replace({ path: `/game/${id}`, query: route.query })
 }
 const uiStore = useUIStore()
+const openingEntry = ref<GameEntrySite | null>(null)
+const websiteItems = computed(() => {
+  const ids = game.value?.externalIds
+  if (!ids) return []
+  const sites = GAME_ENTRY_SITES.map(({ source, label }) => {
+    const url = gameEntryUrl(ids, source)
+    return {
+      label,
+      title: url ?? `请先填写有效的 ${label} ID`,
+      external: true,
+      disabled: !url || openingEntry.value !== null,
+      action: () => openEntry(source, label)
+    }
+  })
+  return [...sites, {
+    label: '编辑数据源 ID',
+    dividerBefore: true,
+    action: () => { uiStore.activeModal = 'external-ids' }
+  }]
+})
+
+async function openEntry(source: GameEntrySite, label: string) {
+  if (!game.value || openingEntry.value) return
+  openingEntry.value = source
+  try {
+    await window.providerAPI.openGameEntry(game.value.id, source)
+  } catch {
+    uiStore.showError(`无法打开 ${label} 条目`, '请检查数据源 ID 和系统默认浏览器设置。')
+  } finally {
+    openingEntry.value = null
+  }
+}
+
 const pageElement = ref<HTMLElement | null>(null)
 const titleElement = ref<HTMLElement | null>(null)
 const launchElement = ref<HTMLElement | null>(null)
@@ -389,7 +433,6 @@ const menuItems = computed(() => [
   { label: '配置游戏路径', action: () => openEdit('exePath') },
   { label: '浏览本地文件', action: () => gameActions.browseFolder(game.value!) },
   { label: '划分主副标题', action: () => uiStore.activeModal = 'titleSplit' },
-  { label: '编辑数据源 ID', action: () => uiStore.activeModal = 'external-ids' },
   { label: '标记为 FD', action: () => gameActions.toggleFanDisc(game.value!), checked: game.value?.isFanDisc },
   { label: '标记 NSFW', action: () => gameActions.toggleNSFW(game.value!), checked: game.value?.settings?.nsfw },
   { label: '启用 Magpie', action: () => gameActions.toggleMagpie(game.value!), checked: game.value?.settings?.magpie },
@@ -595,7 +638,7 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
   vertical-align: middle;
 }
 .title-sub { color: var(--theme-text-muted); font-size: 15px; font-weight: 400; line-height: 1.35; }
-.action-row { display: flex; align-items: center; gap: 10px; }
+.action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .launch-control { display: flex; gap: 6px; }
 .launch-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 148px; height: 42px; padding: 0 23px; border: 0; border-radius: 10px; background: var(--theme-action); color: var(--theme-on-action); font-size: 13px; font-weight: 600; box-shadow: 0 5px 14px var(--theme-accent-shadow); }
 .launch-btn:hover { background: var(--theme-action-hover); box-shadow: 0 6px 18px var(--theme-accent-shadow); }
@@ -604,16 +647,17 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
 .stop-btn:hover:not(:disabled) { filter: brightness(1.1); }
 .launch-btn:disabled { background: var(--theme-surface-muted); color: var(--theme-text-muted); box-shadow: none; cursor: default; }
 .settings-btn { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--theme-border); border-radius: 10px; color: var(--theme-text-muted); background: var(--theme-field); }
-.settings-btn:hover, .edit-btn:hover { background: var(--theme-accent-soft); color: var(--accent); }
+.website-btn[aria-expanded="true"], .settings-btn:hover { background: var(--theme-accent-soft); color: var(--accent); }
+.website-btn[aria-busy="true"] { cursor: progress; }
 .stats-row { display: flex; flex-wrap: wrap; gap: 16px 24px; padding-top: 12px; border-top: 1px solid var(--theme-divider); }
 .stat-item, .score-section { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .stat-label, .score-title { display: inline-flex; align-items: center; color: var(--theme-text-muted); }
 .status-btn { padding: 4px 9px; border: 0; border-radius: 6px; background: var(--theme-accent-soft); color: var(--accent); font-size: 12px; }
 .playtime { border: 0; padding: 3px 0; background: transparent; color: var(--theme-text-secondary); font-size: 13px; font-weight: 600; }
-.score-values { color: var(--theme-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.my-score-btn { border: 0; padding: 3px 0; background: transparent; color: var(--theme-text-secondary); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.score-values, .my-score-btn { border: 0; padding: 3px 0; background: transparent; color: var(--theme-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.score-values:hover, .score-values:focus-visible { color: var(--accent); }
+.my-score-btn { font-weight: 600; }
 .my-score-btn.unset { color: var(--theme-text-muted); font-weight: 400; }
-.edit-btn { display: grid; place-items: center; width: 23px; height: 23px; border: 0; border-radius: 6px; background: var(--theme-surface-muted); color: var(--theme-text-muted); }
 .tabs {
   position: sticky;
   top: var(--compact-header-height);
@@ -650,6 +694,10 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
   .stats-row { gap: 14px; }
   .score-section { flex-basis: 100%; }
   .tabs { margin-top: 16px; }
+}
+/* 极窄窗口下右侧空间不足，沿按钮右边缘收回菜单，避免超出窗口。 */
+@media (max-width: 430px) {
+  .website-menu :deep(.dropdown-menu) { left: auto; right: 0; transform-origin: top right; }
 }
 .compact-header {
   position: fixed;

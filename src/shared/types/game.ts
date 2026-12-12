@@ -2,6 +2,15 @@
 
 export const GAME_MEDIA_TYPES = ['cover', 'banner', 'icon'] as const
 export type GameMediaType = typeof GAME_MEDIA_TYPES[number]
+
+// 支持跳转的网站与支持搜索、拉取元数据的数据源分别维护。
+export const GAME_ENTRY_SITES = [
+  { source: 'bangumi', label: 'Bangumi' },
+  { source: 'vndb', label: 'VNDB' },
+  { source: 'steam', label: 'Steam' }
+] as const
+export type GameEntrySite = typeof GAME_ENTRY_SITES[number]['source']
+
 export type UpdateMedia = (gameId: string, type: GameMediaType, sourcePath: string | null) => Promise<string | null>
 
 export type LaunchGameResult =

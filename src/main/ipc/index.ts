@@ -14,7 +14,8 @@ import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
 import { getSettings, getSetting, setSetting, Settings } from '../settings'
-import { isAppTheme } from '@/shared/types'
+import { GAME_ENTRY_SITES, isAppTheme } from '@/shared/types'
+import { gameEntryUrl } from '@/shared/utils/gameLinks'
 import { RouteService } from '../database/route.service'
 import { RouteTreeService } from '../services/routeTree'
 import type { VoiceActorAliasService } from '../services/voiceActorAlias'
@@ -296,6 +297,16 @@ export function registerSettingsIPC(voiceActorAliasService: VoiceActorAliasServi
 }
 
 export function registerProviderIPC(gameService: GameService) {
+  handle('openGameEntry', async (_, gameId: unknown, source: unknown) => {
+    const site = GAME_ENTRY_SITES.find(site => site.source === source)
+    if (!site) throw new UserError('不支持的条目网站')
+    if (typeof gameId !== 'string' || !gameId) throw new UserError('无效的游戏 ID')
+    // 只接受本地条目及数据源，避免向渲染进程开放任意网址。
+    const game = gameService.getGame(gameId)
+    const url = game && gameEntryUrl(game.externalIds, site.source)
+    if (!url) throw new UserError('未找到有效的数据源 ID')
+    await shell.openExternal(url)
+  })
   handle('searchGames', async (_, source: unknown, keyword: unknown) => {
     const provider = requireProviderSource(source)
     if (typeof keyword !== 'string') {

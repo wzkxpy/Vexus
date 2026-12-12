@@ -106,6 +106,12 @@ async function save() {
     return
   }
 
+  const steamId = normalize(form.steamId)
+  if (steamId && !/^\d+$/.test(steamId)) {
+    errorMessage.value = 'Steam ID 应为商店网址中 /app/ 后的数字。'
+    return
+  }
+
   saving.value = true
   try {
     await gameStore.updateGame(props.game.id, {
@@ -113,7 +119,7 @@ async function save() {
         bgmId,
         vndbId,
         erogameId,
-        steamId: normalize(form.steamId)
+        steamId
       }
     })
     emit('close')

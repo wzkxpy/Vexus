@@ -15,6 +15,7 @@ import type {
   PlaytimeRangeData,
   ProviderSectionResult,
   ProviderSource,
+  GameEntrySite,
   Route,
   RouteStatus,
   RouteTree,
@@ -132,6 +133,8 @@ contextBridge.exposeInMainWorld('settingsAPI', {
 
 // 从数据源获取游戏数据 API
 contextBridge.exposeInMainWorld('providerAPI', {
+  openGameEntry: (gameId: string, source: GameEntrySite): Promise<void> =>
+    ipcRenderer.invoke('openGameEntry', gameId, source),
   searchGames: (source: ProviderSource, keyword: string): Promise<GameCandidate[]> =>
     ipcRenderer.invoke('searchGames', source, keyword),
   fetchGame: (source: ProviderSource, subjectId: string): Promise<GameCandidate | null> =>

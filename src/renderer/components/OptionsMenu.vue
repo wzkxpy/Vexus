@@ -2,7 +2,7 @@
 <template>
   <div class="dropdown-wrapper" ref="dropdownRef">
     <div @click="toggleMenu">
-      <slot name="button">
+      <slot name="button" :expanded="showMenu">
         <button
           class="default-btn"
           type="button"
@@ -25,16 +25,19 @@
           class="menu-item"
           :class="{
             danger: item.danger,
+            divided: item.dividerBefore,
             selected: item.value != null && selected != null && item.value === selected,
             checked: item.checked === true
           }"
           type="button"
           role="menuitem"
           :disabled="item.disabled"
+          :title="item.title"
           @click="handleClick(item)"
         >
           <span class="indicator" />
           <span class="menu-label">{{ item.label }}</span>
+          <ArrowUpRight v-if="item.external" class="external-icon" :size="15" aria-hidden="true" />
         </button>
       </div>
     </Transition>
@@ -43,6 +46,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ArrowUpRight } from '@lucide/vue'
 
 interface MenuItem<T = any> {
   label: string // 菜单项文本
@@ -51,6 +55,9 @@ interface MenuItem<T = any> {
   action: (context?: T) => void | Promise<void>
   danger?: boolean
   disabled?: boolean
+  title?: string
+  external?: boolean
+  dividerBefore?: boolean
 }
 
 const props = defineProps<{
@@ -166,6 +173,16 @@ onBeforeUnmount(() => {
     0 18px 45px var(--theme-shadow-strong),
     0 1px 0 var(--theme-highlight) inset;
   backdrop-filter: blur(14px);
+}
+
+.external-icon { margin-left: auto; opacity: .7; }
+.menu-item.divided { position: relative; margin-top: 9px; }
+.menu-item.divided::before {
+  content: '';
+  position: absolute;
+  inset: -5px 6px auto;
+  height: 1px;
+  background: var(--theme-divider);
 }
 
 .menu-item {
