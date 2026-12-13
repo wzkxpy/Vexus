@@ -63,6 +63,13 @@
                   <span>秒</span>
                 </label>
               </SettingRow>
+              <SettingRow title="游戏截图快捷键（退格键清空）">
+                <button class="hotkey-btn" :class="{ recording: recordingScreenshot }" :disabled="savingScreenshot"
+                  @click="recordingScreenshot = !recordingScreenshot" @blur="recordingScreenshot = false"
+                  @keydown="captureHotkey($event, 'screenshotHotkey')">
+                  {{ savingScreenshot ? '保存中…' : recordingScreenshot ? '请按下快捷键…' : form.screenshotHotkey || '已关闭' }}
+                </button>
+              </SettingRow>
               <SettingRow title="声优马甲映射">
                 <button class="file-btn" type="button" :disabled="openingFile" @click="openVoiceActorAliasesFile">
                   <FileText :size="15" />{{ openingFile ? '打开中…' : '配置' }}
@@ -202,7 +209,7 @@ const uiStore = useUIStore()
 const settingsStore = useSettingsStore()
 
 // 与主进程 Settings 保持相同结构；默认值仅用于加载期间兜底。
-const form = reactive<Settings>({ autoLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', ignoreShortSessionSeconds: 0 })
+const form = reactive<Settings>({ autoLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', screenshotHotkey: 'Ctrl+Alt+S', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', ignoreShortSessionSeconds: 0 })
 const loading = ref(true), showToken = ref(false), activeSection = ref('general')
 const aliasError = ref(''), openingFile = ref(false)
 const openingLogs = ref(false), logsError = ref('')
@@ -374,11 +381,26 @@ function finishHotkeyRecording(event: KeyboardEvent) {
   recordingHotkey.value = false
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur()
 }
-function captureHotkey(event: KeyboardEvent) {
-  if (!recordingHotkey.value || event.repeat) return
+const recordingScreenshot = ref(false)
+const savingScreenshot = ref(false)
+async function saveScreenshotKey(value: string) {
+  recordingScreenshot.value = false
+  savingScreenshot.value = true
+  try {
+    await settingsStore.save('screenshotHotkey', value)
+    form.screenshotHotkey = value
+  } catch (error) {
+    uiStore.showError('截图快捷键设置失败', error instanceof Error
+      ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : '请更换组合键')
+  } finally { savingScreenshot.value = false }
+}
+function captureHotkey(event: KeyboardEvent, field: 'magpieHotkey' | 'screenshotHotkey' = 'magpieHotkey') {
+  const screenshot = field === 'screenshotHotkey'
+  if (!(screenshot ? recordingScreenshot.value : recordingHotkey.value) || event.repeat) return
   event.preventDefault()
   event.stopPropagation()
   if (event.key === 'Escape') {
+    recordingScreenshot.value = false
     recordingHotkey.value = false
     return
   }
@@ -386,7 +408,8 @@ function captureHotkey(event: KeyboardEvent) {
   if (HOTKEY_MODIFIER_KEYS.has(event.key) || event.key === 'Unidentified' || event.key === 'Dead') return
   const hasModifier = event.ctrlKey || event.altKey || event.shiftKey || event.metaKey
   if (!hasModifier && (event.key === 'Backspace' || event.key === 'Delete')) {
-    if (form.magpieHotkey) { form.magpieHotkey = ''; save('magpieHotkey') }
+    if (screenshot) void saveScreenshotKey('')
+    else if (form.magpieHotkey) { form.magpieHotkey = ''; save('magpieHotkey') }
     finishHotkeyRecording(event)
     return
   }
@@ -394,14 +417,17 @@ function captureHotkey(event: KeyboardEvent) {
   if (event.ctrlKey) parts.push('Ctrl')
   if (event.altKey) parts.push('Alt')
   if (event.shiftKey) parts.push('Shift')
-  if (event.metaKey) parts.push('Win')
+  if (event.metaKey) parts.push(screenshot ? 'Super' : 'Win')
   // 命名按键（方向键、F 键等）按映射保存，普通字符统一大写。
   const key = event.key.length === 1
     ? (event.key === '+' ? 'Plus' : event.key.toUpperCase())
     : (HOTKEY_KEY_NAMES[event.key] ?? event.key)
   parts.push(key)
-  form.magpieHotkey = parts.join('+')
-  save('magpieHotkey')
+  if (screenshot) void saveScreenshotKey(parts.join('+'))
+  else {
+    form.magpieHotkey = parts.join('+')
+    save('magpieHotkey')
+  }
   finishHotkeyRecording(event)
 }
 </script>

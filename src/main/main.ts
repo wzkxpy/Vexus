@@ -1,9 +1,11 @@
 // src/main/main.ts
 import { app, BrowserWindow, dialog, powerMonitor, Menu, nativeImage, protocol, Tray, type MessageBoxOptions } from 'electron';
 import { createWindow } from './window';
-import { registerWindowIPC, registerDBIPC, registerLaunchIPC, registerProviderIPC, registerSettingsIPC, registerFileIPC, registerClipboardIPC, registerBackupIPC, registerLogIPC } from './ipc';
+import { registerMemoryIPC, registerWindowIPC, registerDBIPC, registerLaunchIPC, registerProviderIPC, registerSettingsIPC, registerFileIPC, registerClipboardIPC, registerBackupIPC, registerLogIPC } from './ipc';
 import Database from 'better-sqlite3'
 import { initDatabase } from './database/index'
+import { MemoryRepository } from './database/memory.repo'
+import { MemoryService } from './database/memory.service'
 import { GameRepository } from './database/game.repo'
 import { GameService } from './database/game.service'
 import { gameMediaDir, MediaService } from './services/media'
@@ -182,6 +184,8 @@ async function bootstrap() {
 
   const gameRepo = new GameRepository(db)
   const routeRepo = new RouteRepository(db)
+  const memoryService = new MemoryService(new MemoryRepository(db), routeRepo, mediaService)
+  container.register('memoryService', memoryService)
   const routeService = new RouteService(routeRepo)
   const routeTreeStore = new RouteTreeFileStore(path.join(app.getPath('userData'), 'route-trees'))
   const routeTreeService = new RouteTreeService(routeService, routeTreeStore)
@@ -201,12 +205,17 @@ async function bootstrap() {
   protocol.handle('vexus-media', async (request) => {
     const relativePath = request.url.replace('vexus-media://', '')
     try {
-      const [gameId, fileName, ...extra] = relativePath.split('/')
+      const [resource, query, ...invalid] = relativePath.split('?')
+      if (invalid.length || (query !== undefined && query !== 'thumb')) return new Response(null, { status: 404 })
+      const [gameId, fileName, ...extra] = resource.split('/')
       if (extra.length || !fileName || !/^[a-z0-9_-]+\.webp$/i.test(fileName)) return new Response(null, { status: 404 })
       const filePath = path.join(gameMediaDir(mediaDir, gameId), fileName)
       // 不跟随链接，也不对外提供暂存目录中的文件。
-      if (!(await fs.promises.lstat(filePath)).isFile()) return new Response(null, { status: 404 })
-      return new Response(await fs.promises.readFile(filePath), {
+      if (!query && !(await fs.promises.lstat(filePath)).isFile()) return new Response(null, { status: 404 })
+      const data = query === 'thumb'
+        ? await mediaService.readMemoryThumbnail(gameId, fileName)
+        : await fs.promises.readFile(filePath)
+      return new Response(data, {
         headers: {
           'Content-Type': 'image/webp',
           // 媒体文件名不复用，可长期缓存；再次展示封面时无需重新读盘。
@@ -234,6 +243,7 @@ async function bootstrap() {
 
   // 注册 IPC 处理器
   registerWindowIPC(win)  // Register IPC handlers for the window
+  registerMemoryIPC(memoryService)
   registerDBIPC(gameService, sessionService, sessionImportService, routeService, routeTreeService) // Register database-related IPC handlers
   registerBackupIPC(backupService)
   registerFileIPC()

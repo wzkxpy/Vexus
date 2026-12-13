@@ -23,8 +23,12 @@ export const useUIStore = defineStore('ui', () => {
   }
 
   function confirmDeletion(title: string, message: string): Promise<boolean> {
+    return confirmAction(title, message, '删除')
+  }
+
+  function confirmAction(title: string, message: string, confirmLabel: string): Promise<boolean> {
     return new Promise(resolve => {
-      dialogs.value.push({ id: ++nextDialogId, title, message, confirmLabel: '删除', resolve })
+      dialogs.value.push({ id: ++nextDialogId, title, message, confirmLabel, resolve })
     })
   }
 
@@ -35,6 +39,7 @@ export const useUIStore = defineStore('ui', () => {
   return {
     dialogs,
     showError,
+    confirmAction,
     confirmDeletion,
     answerDialog,
     recoveryOpen,

@@ -1,4 +1,5 @@
 // src/preload/index.ts
+import type { MemoryAPI } from '@/shared/types/memory'
 import type {
   AppInfo,
   UpdateMedia,
@@ -34,6 +35,19 @@ contextBridge.exposeInMainWorld('windowAPI', {
   maximize: () => ipcRenderer.send('window:maximize'),
   close: () => ipcRenderer.send('window:close'),
 })
+
+const memoryAPI: MemoryAPI = {
+  list: gameId => ipcRenderer.invoke('memory:list', gameId),
+  create: (gameId, draft, image) => ipcRenderer.invoke('memory:create', gameId, draft, image),
+  update: (gameId, id, draft, image) => ipcRenderer.invoke('memory:update', gameId, id, draft, image),
+  remove: (gameId, id) => ipcRenderer.invoke('memory:remove', gameId, id),
+  onCapture(callback) {
+    const listener = (_: Electron.IpcRendererEvent, gameId: string) => callback(gameId)
+    ipcRenderer.on('memory:captured', listener)
+    return () => { ipcRenderer.removeListener('memory:captured', listener) }
+  }
+}
+contextBridge.exposeInMainWorld('memoryAPI', memoryAPI)
 
 const updateMedia: UpdateMedia = (gameId, type, sourcePath) =>
   ipcRenderer.invoke('updateMedia', gameId, type, sourcePath)

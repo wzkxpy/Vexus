@@ -32,6 +32,7 @@ import type {
 
 declare global {
   interface Window {
+    memoryAPI: import('@/shared/types/memory').MemoryAPI
     windowAPI: {
       minimize: () => void
       maximize: () => void

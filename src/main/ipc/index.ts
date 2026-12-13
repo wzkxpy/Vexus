@@ -23,9 +23,9 @@ import type { BackupService } from '../services/backup'
 import { getLogDir, logger } from '../logger'
 import { isUserError, UserError } from '../utils/errors'
 import { setAutoLaunch } from '../services/autoLaunch'
-// export function registerAllIPC() {
-  
-// }
+import type { MemoryService } from '../database/memory.service'
+import type { MemoryDraft } from '@/shared/types/memory'
+import { setScreenshotHotkey } from '../services/screenshot'
 
 type InvokeHandler = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
 
@@ -147,6 +147,15 @@ export function registerLogIPC() {
 }
 
 
+export function registerMemoryIPC(memories: MemoryService) {
+  handle('memory:list', (_, gameId: string) => memories.list(gameId))
+  handle('memory:create', (_, gameId: string, draft: MemoryDraft, image: Uint8Array) =>
+    memories.save(gameId, null, draft, image))
+  handle('memory:update', (_, gameId: string, id: string, draft: MemoryDraft, image?: Uint8Array) =>
+    memories.save(gameId, id, draft, image))
+  handle('memory:remove', (_, gameId: string, id: string) => memories.remove(gameId, id))
+}
+
 export function registerDBIPC(
   gameService: GameService,
   sessionService: SessionService,
@@ -261,6 +270,7 @@ export function registerSettingsIPC(voiceActorAliasService: VoiceActorAliasServi
     return getSetting(key)
   })
   handle('setSetting', (_, key: keyof Settings, value: any) => {
+    if (key === 'screenshotHotkey') return setScreenshotHotkey(value)
     if (key === 'theme' && !isAppTheme(value)) {
       throw new UserError('无效的界面主题')
     }

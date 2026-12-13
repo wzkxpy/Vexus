@@ -3,13 +3,14 @@ import type { Database } from 'better-sqlite3'
 
 // schema 版本号记录在 PRAGMA user_version；结构变更时在 MIGRATIONS 末尾追加新步骤，
 // 不要修改已发布步骤的定义。
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 type Migration = { version: number; up: (db: Database) => void }
 
 const MIGRATIONS: Migration[] = [
   { version: 1, up: applySchema },
-  { version: 2, up: addCheckpoints }
+  { version: 2, up: addCheckpoints },
+  { version: 3, up: addMemories }
 ]
 
 export function initDatabase(db: Database) {
@@ -27,6 +28,21 @@ export function initDatabase(db: Database) {
       db.pragma(`user_version = ${migration.version}`)
     })()
   }
+}
+
+function addMemories(db: Database) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS memories (
+      id TEXT PRIMARY KEY,
+      game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+      route_id TEXT REFERENCES routes(id) ON DELETE SET NULL,
+      image_path TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      captured_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS memories_game_time ON memories(game_id, captured_at DESC);
+    CREATE INDEX IF NOT EXISTS memories_route ON memories(route_id);
+  `)
 }
 
 function applySchema(db: Database) {

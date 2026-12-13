@@ -1,5 +1,6 @@
 // src/main/services/monitor.ts
 import { BrowserWindow } from 'electron'
+import { bindScreenshots } from './screenshot'
 import { execFile } from 'child_process'
 import type { SessionCheckpoint } from '@/shared/types'
 import type { SessionService } from '../database/session.service'
@@ -8,7 +9,9 @@ import { logger } from '../logger'
 import { getSetting } from '../settings'
 
 export class GameMonitor {
-  private pids: Set<number> = new Set();
+  // 保存首次发现时间，截图时排除游戏退出后被复用的 PID。
+  private pids = new Map<number, number>()
+  private releaseScreenshots?: () => void
   private gameId: string
   private routeId: string | null
   private timer: NodeJS.Timeout | null = null
@@ -30,7 +33,7 @@ export class GameMonitor {
     routeRepo: RouteRepository
   ) {
     this.gameId = gameId
-    this.pids.add(pid)
+    this.pids.set(pid, Date.now())
     this.routeId = routeId
     this.sessionService = sessionService
     this.routeRepo = routeRepo
@@ -43,6 +46,7 @@ export class GameMonitor {
     }
     this.active = true
     this.startedAtMs = Date.now() // 毫秒时间戳 number
+    this.releaseScreenshots = bindScreenshots(this.gameId, this.routeId, this.pids)
     this.checkpoint()
     this.checkpointTimer = setInterval(() => this.checkpoint(), 30_000)
     this.timer = setInterval(() => {
@@ -61,7 +65,7 @@ export class GameMonitor {
   private async checkProcess() {
     if (!this.active) return;
 
-    for (const pid of this.pids) {
+    for (const pid of this.pids.keys()) {
       if (!this.isPidAlive(pid)) {
         this.pids.delete(pid);
         logger.info('monitor', 'pid exited; searching for heirs', { pid });
@@ -74,7 +78,7 @@ export class GameMonitor {
         if (!this.active) return
         if (children.length > 0) {
           children.forEach(childPid => {
-            this.pids.add(childPid);
+            if (!this.pids.has(childPid)) this.pids.set(childPid, Date.now())
             logger.info('monitor', 'heir discovered', { pid: childPid });
           });
         }
@@ -114,6 +118,7 @@ export class GameMonitor {
   public finalize() {
     if (!this.active) return
     this.active = false
+    this.releaseScreenshots?.()
 
     if (this.timer) {
       clearInterval(this.timer)
@@ -230,6 +235,6 @@ export class GameMonitor {
   }
 
   public getPidList() {
-    return Array.from(this.pids)
+    return Array.from(this.pids.keys())
   }
 }

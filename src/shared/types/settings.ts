@@ -34,6 +34,7 @@ export interface Settings {
   bangumiToken: string
   // 工具设置
   magpiePath: string // magpie路径
+  screenshotHotkey: string
   magpieHotkey: string // magpie快捷键
   // 代理设置
   proxy: {

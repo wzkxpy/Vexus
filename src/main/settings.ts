@@ -14,6 +14,7 @@ const store = new Store<Settings>({
     playtimeFormat: 'detail',
     bangumiToken: '',
     magpiePath: '',
+    screenshotHotkey: 'Ctrl+Alt+S',
     magpieHotkey: '',
     subTitle: true,
     proxy: {

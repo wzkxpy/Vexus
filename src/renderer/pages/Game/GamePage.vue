@@ -137,11 +137,13 @@
         <div class="tabs">
           <button :class="{ active: activeTab === 'overview' }" @click="activeTab = 'overview'">概览</button>
           <button :class="{ active: activeTab === 'stats' }" @click="activeTab = 'stats'">统计</button>
+          <button :class="{ active: activeTab === 'memories' }" @click="activeTab = 'memories'">回忆</button>
         </div>
 
         <div class="tab-content">
           <GameOverview v-if="activeTab === 'overview'" />
           <GameStats v-if="activeTab === 'stats'" />
+          <GameMemories v-if="activeTab === 'memories'" :key="game.id" :game-id="game.id" />
           <GameGuide v-if="activeTab === 'guide'" />
         </div>
       </div>
@@ -191,6 +193,7 @@ import { useSettingsStore } from '@/renderer/stores/settings.store'
 import OptionsMenu from '@/renderer/components/OptionsMenu.vue'
 import EditModal from './EditModal.vue'
 import SessionModal from './SessionModal.vue'
+import GameMemories from './tabs/GameMemories.vue'
 import GameStats from './tabs/GameStats.vue'
 import GameTimer from './GameTimer.vue'
 import GameOverview from './tabs/GameOverview.vue'
@@ -496,7 +499,7 @@ const handleSaveTitleSplit = (titleSplit: TitleSplit) => {
 }
 
 // Tab栏切换
-const activeTab = ref<'overview' | 'stats' | 'guide'>('overview')
+const activeTab = ref<'overview' | 'stats' | 'guide' | 'memories'>('overview')
 
 // 编辑框
 // const editType = ref<keyof Game | null>(null)
