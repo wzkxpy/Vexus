@@ -119,6 +119,10 @@ async function check(win) {
   await cancelPicker()
   assert.ok(await js("document.querySelector('.picker img').naturalWidth === 800 && document.querySelector('textarea').value.length > 0"))
   const checkFields = async () => {
+    assert.deepEqual(await js(`(() => {
+      const close = document.querySelector('dialog.editing .close')
+      return [close.offsetWidth, close.offsetHeight, getComputedStyle(close).borderRadius]
+    })()`), [36, 36, '8px'])
     const fields = await js(`[...document.querySelectorAll('dialog .fields input, dialog .fields select')].map(el => {
       const rect = el.getBoundingClientRect()
       return { top: rect.top, left: rect.left, right: rect.right }
@@ -156,6 +160,15 @@ async function check(win) {
   assert.equal(await js("getComputedStyle(document.querySelector('.card .route-name'), '::before').backgroundColor"), 'rgb(93, 130, 216)')
   assert.equal(await js("document.querySelector('.card img').draggable"), false)
   assert.equal(await js("window.memoryAPI.list('demo').then(rows => rows[0].capturedAt)"), 1700000123456)
+  async function selectRatio(ratio) {
+    await js(`(() => {
+      const select = document.querySelector('.memories header select')
+      select.value = '${ratio}'
+      select.dispatchEvent(new Event('change'))
+    })()`)
+    await until(`document.querySelector('.memories header select:enabled')?.value === '${ratio}'`)
+    assert.equal(await js("document.querySelector('.memories header select').selectedOptions[0].text"), ratio.replace(':', ' : '))
+  }
   // 一张卡片的两行感想应能在默认窗口完整显示，底部留白不应撑出滚动条。
   for (const width of [710, 1160, 1360]) {
     win.setSize(width, 730)
@@ -174,6 +187,15 @@ async function check(win) {
     assert.equal(layout.lines, 2)
     assert.equal(layout.oneLine, 0)
     assert.equal(layout.twoLines, 0, `${width}px 窗口下仍有 ${layout.bottomGap}px 留白却出现滚动条`)
+    for (const [ratio, value] of [['4:3', 4/3], ['16:9', 16/9]]) {
+      await selectRatio(ratio)
+      await until(`(() => {
+        const frame = document.querySelector('.memories .image').getBoundingClientRect()
+        return Math.abs(frame.width - frame.height * ${value}) < 1
+      })()`)
+      assert.equal(await js("window.databaseAPI.getGame('demo').then(game => game.aspectRatio)"), ratio)
+      assert.equal(await js("document.querySelector('.memories header').scrollWidth <= document.querySelector('.memories header').clientWidth"), true)
+    }
   }
   await js(`(async () => {
     const canvas = document.createElement('canvas')
@@ -196,12 +218,31 @@ async function check(win) {
   fs.unlinkSync(legacyThumb)
   await js("[...document.querySelectorAll('.tabs button')].find(b => b.textContent==='回忆').click()")
   await until("document.querySelectorAll('.card img').length === 4")
+  win.setSize(1160, 730)
+  await until('window.innerWidth === 1160')
+  for (const [ratio, count] of [['4:3', 4], ['16:9', 3]]) {
+    await selectRatio(ratio)
+    const positions = await js(`[...document.querySelectorAll('.memories .image')].map(el => el.getBoundingClientRect().top)`)
+    assert.equal(positions.filter(top => top === positions[0]).length, count)
+    await js("document.querySelector('.memories .card').click()")
+    await until("!!document.querySelector('dialog .note')")
+    const dimensions = await js(`['dialog', 'dialog .frame'].map(selector => {
+      const el = document.querySelector(selector)
+      return [el.offsetWidth, el.offsetHeight]
+    })`)
+    assert.equal(dimensions[0][0], ratio === '4:3' ? 670 : 878)
+    assert.deepEqual(dimensions[1], [ratio === '4:3' ? 624 : 832, 468])
+    await js("document.querySelector('dialog .close').click()")
+    await until("!document.querySelector('dialog[open]')")
+  }
   await until("document.querySelectorAll('.card img')[1]?.naturalHeight === 700")
   assert.ok(!fs.existsSync(legacyThumb))
   assert.ok(await js("[...document.querySelectorAll('.card img')].every(img => getComputedStyle(img).objectFit==='contain')"))
   for (const width of [710, 1360]) {
     win.setSize(width, 740)
     await wait(180)
+    await selectRatio('4:3')
+    await wait(250)
     if (width === 710) assert.equal((await scroll('.game-page'))[0], true)
     const point = await js(`(() => {
       const frame = document.querySelector('.card .image')
@@ -218,6 +259,8 @@ async function check(win) {
       win.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, ...point })
     }
     await until("!!document.querySelector('dialog .note')")
+    assert.equal((await scroll('dialog'))[0], false)
+    assert.ok(await js("document.querySelector('dialog').offsetWidth <= Math.ceil(innerWidth * .94)"))
     win.webContents.sendInputEvent({ type: 'mouseMove', x: 5, y: 5 })
     if (width === 710) clickBackdrop()
     else await js("document.querySelector('dialog .close').click()")
@@ -228,6 +271,7 @@ async function check(win) {
     await until("document.activeElement.matches('.memories .edit:focus-visible')")
     assert.equal(await js("getComputedStyle(document.activeElement).opacity"), '1')
   }
+  await selectRatio('16:9')
   await js("document.querySelector('.card').click()")
   await until("!!document.querySelector('dialog .note')")
   await until("document.querySelector('dialog img')?.naturalWidth === 800")

@@ -2,12 +2,17 @@
   <section class="memories">
     <header v-if="store.items.length">
       <span>{{ store.items.length }} 张回忆</span>
+      <select v-model="aspectRatio" aria-label="游戏画面比例" :disabled="savingRatio">
+        <option value="16:9">16 : 9</option>
+        <option value="4:3">4 : 3</option>
+      </select>
       <button class="add" @click="open(undefined, true)"><Plus :size="16" />添加回忆</button>
     </header>
+    <p v-if="ratioError" role="alert">画面比例保存失败，请重新选择。</p>
     <p v-if="store.error || routes.errorByGame[gameId]" role="alert">
       {{ store.error || routes.errorByGame[gameId] }} <button @click="reload">重试</button>
     </p>
-    <div v-if="store.items.length" class="grid">
+    <div v-if="store.items.length" class="grid" :class="{ classic: aspectRatio === '4:3' }">
       <article v-for="item in store.items" :key="item.id">
         <button class="card" @click="open(item)">
           <span class="image">
@@ -35,7 +40,7 @@
       <button class="add" @click="open(undefined, true)"><Plus :size="16" />添加回忆</button>
     </div>
     <MemoryModal v-if="modal" :game-id="gameId" :initial-id="modal.id" :edit="modal.edit"
-      :routes="routes.getGameRoutes(gameId)" @close="modal = null" />
+      :aspect-ratio="aspectRatio" :routes="routes.getGameRoutes(gameId)" @close="modal = null" />
   </section>
 </template>
 
@@ -43,6 +48,8 @@
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { Images, Pencil, Plus } from '@lucide/vue'
 import type { Memory } from '@/shared/types/memory'
+import type { Game } from '@/shared/types/game'
+import { useGameStore } from '@/renderer/stores/game.store'
 import MemoryRoute from '../MemoryRoute.vue'
 import { useMemoryStore } from '@/renderer/stores/memory.store'
 import { useRouteStore } from '@/renderer/stores/route.store'
@@ -50,6 +57,27 @@ import { useSettingsStore } from '@/renderer/stores/settings.store'
 import MemoryModal from '../MemoryModal.vue'
 
 const { gameId } = defineProps<{ gameId: string }>()
+const games = useGameStore()
+const aspectRatio = computed<Game['aspectRatio']>({
+  get: () => games.getGameById(gameId)?.aspectRatio ?? '16:9',
+  set: setRatio
+})
+const savingRatio = ref(false)
+const ratioError = ref(false)
+
+async function setRatio(ratio: Game['aspectRatio']) {
+  if (savingRatio.value || ratio === aspectRatio.value) return
+  savingRatio.value = true
+  ratioError.value = false
+  try {
+    await games.updateGame(gameId, { aspectRatio: ratio })
+  } catch {
+    ratioError.value = true
+  } finally {
+    savingRatio.value = false
+  }
+}
+
 const store = useMemoryStore()
 const routes = useRouteStore()
 const settings = useSettingsStore()
@@ -77,8 +105,12 @@ onBeforeUnmount(unsubscribe)
 <style scoped>
 .memories { container-type: inline-size; color: var(--theme-text-secondary); font-size: 14px; }
 header, .add, .empty, .image, .edit { display: flex; align-items: center; justify-content: center; }
-header { justify-content: space-between; margin-bottom: 12px; }
+header { gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+header > span { margin-right: auto; }
 button { border: 0; color: inherit; background: none; cursor: pointer; padding: 0; font: inherit; }
+select { width: 88px; padding: 7px 10px; color: inherit; font-size: 13px;
+  background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: 9px; }
+select:disabled { cursor: progress; opacity: .7; }
 .add { gap: 5px; padding: 7px 12px; background: var(--theme-surface); color: var(--theme-text-secondary);
   border: 1px solid var(--theme-border); border-radius: 9px; font-size: 13px; }
 .add:hover { background: var(--theme-accent-soft); color: var(--theme-accent); }
@@ -89,6 +121,8 @@ kbd { background: var(--theme-surface-muted); padding: 3px 6px; border: 1px soli
 article { position: relative; }
 .card { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; text-align: left; }
 .image { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 12px; background: var(--theme-surface-muted); }
+.classic .image { aspect-ratio: 4/3; }
+@media (prefers-reduced-motion: no-preference) { .image { transition: aspect-ratio .2s; } }
 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .2s; }
 article:hover .image img { transform: scale(1.035); }
 .edit { position: absolute; top: 8px; right: 8px; background: #111b; color: white; width: 30px; height: 30px; border-radius: 50%; opacity: 0; }
@@ -98,5 +132,7 @@ article:hover .edit, .edit:focus-visible { opacity: 1; }
 .caption { display: flex; gap: 10px; color: var(--theme-text-muted); font-size: 12px; white-space: nowrap; }
 @container (max-width: 680px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 400px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+/* 4:3 缩略图较高，提前切到四列，使默认窗口下两种比例的行高接近。 */
+@container (min-width: 820px) { .grid.classic { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (min-width: 1180px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

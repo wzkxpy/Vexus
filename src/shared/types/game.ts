@@ -29,6 +29,7 @@ export interface Game {
   tags?: string[]        // 游戏标签
   series?: string        // 系列名称，空表示未归入系列
   isFanDisc?: boolean    // Fan Disc 标记
+  aspectRatio: '16:9' | '4:3'
   guide?: string         // 游戏攻略
 
   // 基本信息

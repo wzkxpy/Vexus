@@ -61,6 +61,7 @@ export function gameToRow(game: Game) { // update
     tags: game.tags ? JSON.stringify(game.tags) : null,
     series: game.series ?? null,
     is_fd: game.isFanDisc ? 1 : 0,
+    aspect_ratio: game.aspectRatio,
     guide: game.guide ?? null,
 
     // 基本信息
@@ -114,6 +115,7 @@ export function rowToGame(row: any): Game { // get
     tags: safeParse(row.tags, []),
     series: row.series ?? undefined,
     isFanDisc: Boolean(row.is_fd),
+    aspectRatio: row.aspect_ratio,
     guide: row.guide,
 
     basicInfo: {

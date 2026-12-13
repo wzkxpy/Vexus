@@ -3,14 +3,15 @@ import type { Database } from 'better-sqlite3'
 
 // schema 版本号记录在 PRAGMA user_version；结构变更时在 MIGRATIONS 末尾追加新步骤，
 // 不要修改已发布步骤的定义。
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 
 type Migration = { version: number; up: (db: Database) => void }
 
 const MIGRATIONS: Migration[] = [
   { version: 1, up: applySchema },
   { version: 2, up: addCheckpoints },
-  { version: 3, up: addMemories }
+  { version: 3, up: addMemories },
+  { version: 4, up: addGameAspectRatio }
 ]
 
 export function initDatabase(db: Database) {
@@ -28,6 +29,13 @@ export function initDatabase(db: Database) {
       db.pragma(`user_version = ${migration.version}`)
     })()
   }
+}
+
+function addGameAspectRatio(db: Database) {
+  if (db.prepare("SELECT 1 FROM pragma_table_info('games') WHERE name = 'aspect_ratio'").get()) return
+  // 新游戏和升级前的游戏使用同一默认比例，已有截图无需重建。
+  db.exec(`ALTER TABLE games ADD COLUMN aspect_ratio TEXT NOT NULL DEFAULT '16:9'
+    CHECK (aspect_ratio IN ('16:9', '4:3'))`)
 }
 
 function addMemories(db: Database) {

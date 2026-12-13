@@ -95,6 +95,7 @@ export class GameRepository {
     'tags',
     'series',
     'is_fd',
+    'aspect_ratio',
     'guide',
 
     'developer',

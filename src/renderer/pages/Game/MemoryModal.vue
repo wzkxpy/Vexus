@@ -1,6 +1,7 @@
 <template>
   <!-- 文件选择器取消时也会冒泡 cancel，只处理弹窗自身的关闭请求。 -->
-  <dialog ref="dialog" :autofocus="!editing" :class="{ editing }" :closedby="editing ? 'closerequest' : 'any'"
+  <dialog ref="dialog" :autofocus="!editing" :class="{ editing, classic: aspectRatio === '4:3' }"
+    :closedby="editing ? 'closerequest' : 'any'"
     aria-label="游戏回忆" @cancel.self.prevent="close" @keydown="navigate">
     <header>
       <strong>{{ editing ? current ? '编辑回忆' : '添加回忆' : (index + 1) + ' / ' + store.items.length }}</strong>
@@ -67,13 +68,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, ImagePlus, Pencil, Trash2, X } from '@lucide/vue'
 import { getRouteColor } from '@/shared/routeColors'
-import type { Route } from '@/shared/types'
+import type { Game, Route } from '@/shared/types'
 import { useMemoryStore } from '@/renderer/stores/memory.store'
 import MemoryRoute from './MemoryRoute.vue'
 import MemorySlides from './MemorySlides.vue'
 import { useUIStore } from '@/renderer/stores/ui.store'
 
-const props = defineProps<{ gameId: string, routes: Route[], initialId?: string, edit: boolean }>()
+const props = defineProps<{
+  gameId: string
+  aspectRatio: Game['aspectRatio']
+  routes: Route[]
+  initialId?: string
+  edit: boolean
+}>()
 const emit = defineEmits<{ close: [] }>()
 const ui = useUIStore()
 const store = useMemoryStore()
@@ -276,12 +283,14 @@ async function remove() {
 </script>
 
 <style scoped>
-/* 默认展示区 832 × 468，另留两侧各 22px 内边距和 1px 边框。 */
-dialog { width: 878px; max-width: 94vw; max-height: 94vh; padding: 18px 22px; box-sizing: border-box;
+/* 两种比例保持 468px 的目标画面高度，另留两侧各 22px 内边距和 1px 边框。 */
+dialog { --ratio: calc(16 / 9); width: calc(468px * var(--ratio) + 46px);
+  max-width: 94vw; max-height: 94vh; padding: 18px 22px; box-sizing: border-box;
   margin: auto; overflow: auto; color: var(--theme-text); font-size: 14px; background: var(--theme-surface);
   border: 1px solid var(--theme-border); border-radius: 18px; box-shadow: 0 16px 54px var(--theme-shadow-strong); -webkit-app-region: no-drag; }
 dialog::backdrop { background: var(--theme-scrim); }
 dialog[open] { display: flex; flex-direction: column; }
+dialog.classic { --ratio: calc(4 / 3); }
 dialog.editing { width: min(580px, 94vw); }
 /* 图片优先让出高度，查看时只让长感想滚动，工具栏始终留在视口内。 */
 dialog:not(.editing) { overflow: hidden; }
@@ -295,17 +304,17 @@ header, footer, button, .frame { display: flex; align-items: center; gap: 8px; }
 header { justify-content: space-between; margin-bottom: 12px; }
 button { border: none; border-radius: 8px; cursor: pointer; padding: 8px 10px; font: inherit; color: inherit; background: transparent; justify-content: center; }
 button:hover { background: var(--theme-accent-soft); }
-dialog:not(.editing) .close {
+.close {
   flex: none;
   width: 36px;
   height: 36px;
   padding: 0;
   background: var(--theme-surface-muted);
 }
-dialog:not(.editing) .close:hover { background: var(--theme-accent-soft); }
+.close:hover { background: var(--theme-accent-soft); }
 button:disabled { opacity: .55; cursor: default; }
 .stage { position: relative; min-height: 0; }
-dialog:not(.editing) .stage { width: 100%; aspect-ratio: 16 / 9; }
+dialog:not(.editing) .stage { width: 100%; aspect-ratio: var(--ratio); }
 dialog:not(.editing) .frame { position: absolute; inset: 0; }
 .frame { position: relative; width: 100%; height: 100%; justify-content: center;
   background: var(--theme-surface-muted); border-radius: 10px; }
