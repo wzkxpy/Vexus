@@ -12,12 +12,15 @@ import { Game, NewGame, Route, RouteStatus, RouteTree, Session, GAME_METADATA_SE
 import type { RecoveryEdit, GameMediaType, AppInfo, BackupExportResult, GameMetadataSection, ProviderSource, SessionSaveResult } from '@/shared/types'
 import { SessionImportService } from '../services/sessionImport'
 import { searchGames, fetchGame, buildGame } from '../providers/manager'
+import { importGameMedian } from '../providers/erogame/officialSession'
 import { launchGame, stopGame, openFolder, isGameRunning } from '../services/launch'
 import { getSettings, getSetting, setSetting, Settings } from '../settings'
 import { GAME_ENTRY_SITES, isAppTheme } from '@/shared/types'
 import { gameEntryUrl } from '@/shared/utils/gameLinks'
 import { RouteService } from '../database/route.service'
 import { RouteTreeService } from '../services/routeTree'
+import { checkCommunitySource, communityAccount, refreshCommunityAccount, communitySubmissions, contribute, downloadRoutes, loginCommunity, logoutCommunity } from '../services/community'
+import type { CommunityLogin, CommunitySource, RouteContribution } from '@/shared/types'
 import type { VoiceActorAliasService } from '../services/voiceActorAlias'
 import type { BackupService } from '../services/backup'
 import { getLogDir, logger } from '../logger'
@@ -93,6 +96,7 @@ function describeCall(channel: string, args: unknown[]): Record<string, unknown>
     case 'getGameRouteTree':
     case 'saveGameRouteTree':
     case 'fetchGameScores':
+    case 'importErogameScore':
     case 'stopGame':
     case 'getGameSessions':
       return { gameId: args[0] }
@@ -238,12 +242,35 @@ export function registerDBIPC(
     return sessionService.getPlaytimeRange(startDate, endDate, previousStartDate, previousEndDate)
   })
   // Route
+  handle('communityAccount', (_, refresh?: boolean) => refresh === true ? refreshCommunityAccount() : communityAccount())
+  handle('loginCommunity', (_, input: CommunityLogin) => loginCommunity(input))
+  handle('logoutCommunity', () => logoutCommunity())
+  handle('communitySubmissions', () => communitySubmissions())
+  handle('previewCommunityRoutes', async (_, gameId: string) => {
+    const game = gameService.getGame(gameId)
+    if (!game) throw new UserError('游戏不存在')
+    const preview = await downloadRoutes(game)
+    const current = gameService.getGame(gameId)
+    if (!current) throw new UserError('游戏不存在')
+    checkCommunitySource(current, preview.source)
+    return preview
+  })
+  handle('submitCommunityRoutes', (_, gameId: string, input: RouteContribution) => {
+    const game = gameService.getGame(gameId)
+    if (!game) throw new UserError('游戏不存在')
+    return contribute(game, input)
+  })
   handle('getGameRouteTree', (_, gameId: string) => {
     if (typeof gameId !== 'string' || !gameId) throw new UserError('Invalid game id')
     return routeTreeService.get(gameId)
   })
-  handle('saveGameRouteTree', (_, gameId: string, routes: Route[], tree: RouteTree, resetLockIds: string[] = []) => {
+  handle('saveGameRouteTree', (_, gameId: string, routes: Route[], tree: RouteTree, resetLockIds: string[] = [], source?: CommunitySource) => {
     if (typeof gameId !== 'string' || !gameId) throw new UserError('Invalid game id')
+    if (source) {
+      const game = gameService.getGame(gameId)
+      if (!game || isGameRunning(gameId)) throw new UserError('游戏不存在或正在运行，暂时无法替换线路')
+      checkCommunitySource(game, source)
+    }
     return routeTreeService.save(gameId, routes, tree, resetLockIds)
   })
   handle('updateRouteStatus', (_, gameId: string, routeId: string, status: RouteStatus) => {
@@ -354,11 +381,18 @@ export function registerProviderIPC(gameService: GameService) {
     const provider = requireProviderSource(source)
     return gameService.fetchMetadataSection(gameId, section, provider)
   })
-  handle('fetchGameScores', async (_, gameId: unknown) => {
-    if (typeof gameId !== 'string' || !gameId) {
+  handle('fetchGameScores', async (event, gameId: unknown) => {
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent || typeof gameId !== 'string' || !gameId) {
       throw new UserError('Invalid game scores request')
     }
-    return gameService.fetchExternalScores(gameId)
+    return gameService.fetchExternalScores(gameId, id => importGameMedian(parent, id, getSetting('proxy'), 'background'))
+  })
+  handle('importErogameScore', async (event, gameId: unknown) => {
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    const id = typeof gameId === 'string' && gameId && gameService.getGame(gameId)?.externalIds.erogameId
+    if (!parent || !id) throw new UserError('未设置批评空间 ID')
+    return importGameMedian(parent, id, getSetting('proxy'), 'manual')
   })
 }
 

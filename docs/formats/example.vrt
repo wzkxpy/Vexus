@@ -1,0 +1,24 @@
+{
+  "format": "vexus.routes",
+  "schemaVersion": 1,
+  "game": { "originalTitle": "夏日来信（示例）", "externalIds": {} },
+  "routes": [
+    { "id": "r1", "name": "共通线", "description": null, "type": "common", "color": "#5d82d8", "lockCondition": null },
+    { "id": "r2", "name": "海边", "description": "选择去海边", "type": "character", "color": "#4f9b82", "lockCondition": null },
+    { "id": "r3", "name": "山间", "description": null, "type": "character", "color": "#d77e9c", "lockCondition": null },
+    { "id": "r4", "name": "最后一封信", "description": null, "type": "ending", "color": "#7b70c9",
+      "lockCondition": { "mode": "all", "preRouteIds": ["r2", "r3"] } }
+  ],
+  "tree": {
+    "version": 4,
+    "roots": [
+      { "id": "n1", "type": "route", "routeId": "r1", "x": 24, "y": 68, "children": [
+        { "id": "n2", "type": "fork", "routeId": null, "x": 200, "y": 68, "children": [
+          { "id": "n3", "type": "route", "routeId": "r2", "x": 320, "y": 24, "children": [] },
+          { "id": "n4", "type": "route", "routeId": "r3", "x": 320, "y": 112, "children": [] }
+        ] }
+      ] },
+      { "id": "n5", "type": "route", "routeId": "r4", "x": 24, "y": 220, "children": [] }
+    ]
+  }
+}

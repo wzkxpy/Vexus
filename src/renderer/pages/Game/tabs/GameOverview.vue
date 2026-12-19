@@ -3,11 +3,21 @@
 
     <!-- 线路 -->
     <div class="section routes-section">
-      <h3>线路</h3>
+      <h3>线路
+        <span v-if="!routeLoading && !routeError && routeProgress.total" class="route-progress"
+          role="progressbar" aria-label="线路完成进度" :aria-valuenow="routeProgress.completed"
+          :aria-valuemax="routeProgress.total" :title="`已完成 ${routeProgress.completed} 条，共 ${routeProgress.total} 条`">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke-width="2.75" aria-hidden="true">
+            <circle cx="7.5" cy="7.5" r="6" stroke="var(--theme-border)" />
+            <circle v-if="routeProgress.completed" cx="7.5" cy="7.5" r="6" stroke="var(--theme-accent)" stroke-opacity="0.75" stroke-linecap="round"
+              transform="rotate(-90 7.5 7.5)" pathLength="1" :stroke-dasharray="`${routeProgress.completed / routeProgress.total} 1`" />
+          </svg>
+        </span>
+      </h3>
       <button class="edit-btn" aria-label="编辑线路" title="编辑线路" :disabled="routeLoading || !!routeError" @click="uiStore.activeModal = 'route-editor'"><Pencil :size="12" /></button>
       <div v-if="routeLoading" class="route-message">正在加载线路…</div>
       <div v-else-if="routeError" class="route-message error">{{ routeError }}</div>
-      <RouteTree v-else :routes="gameRoutes" :tree="routeTree" />
+      <RouteTree v-else :routes="gameRoutes" :tree="routeTree" :update-status="routeStore.updateRouteStatus" />
     </div>
 
     <!-- 角色 -->
@@ -99,6 +109,8 @@
   />
 
   <RouteEditorModal
+    :key="gameId"
+    :title="game.originalTitle"
     v-if="uiStore.activeModal === 'route-editor' && game"
     :game-id="game.id"
     :routes="gameRoutes"
@@ -110,7 +122,8 @@
 <script setup lang="ts">
 import type { Game } from '@/shared/types';
 import { useGameStore } from '@/renderer/stores/game.store'
-import { computed, onBeforeUnmount, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, watch } from 'vue';
+import { treeRouteIds } from '@/shared/routeTree'
 import { Pencil } from '@lucide/vue'
 import CharacterSortModal from '../CharacterSortModal.vue'
 import { useRoute } from 'vue-router'
@@ -118,7 +131,8 @@ import { useUIStore } from '@/renderer/stores/ui.store';
 import defaultCharacterAvatar from '@/renderer/assets/images/akarin.webp'
 import { useRouteStore } from '@/renderer/stores/route.store'
 import RouteTree from '../routes/RouteTree.vue'
-import RouteEditorModal from '../routes/RouteEditorModal.vue'
+
+const RouteEditorModal = defineAsyncComponent(() => import('../routes/RouteEditorModal.vue'))
 
 const route = useRoute()
 const gameStore = useGameStore()
@@ -137,9 +151,14 @@ const routeStore = useRouteStore()
 const gameId = computed(() => route.params.id as string)
 const gameRoutes = computed(() => routeStore.getGameRoutes(gameId.value))
 const routeTree = computed(() => routeStore.getGameTree(gameId.value))
+const routeProgress = computed(() => {
+  // 旧存档可能有未放入线路图的记录，进度与画布上的线路保持一致。
+  const ids = treeRouteIds(routeTree.value)
+  const visible = gameRoutes.value.filter(route => ids.has(route.id))
+  return { completed: visible.filter(route => route.status === 'Completed').length, total: visible.length }
+})
 const routeLoading = computed(() => routeStore.loadingByGame[gameId.value] ?? false)
 const routeError = computed(() => routeStore.errorByGame[gameId.value] ?? null)
-
 watch(gameId, id => {
   if (id) void routeStore.loadGameRoutes(id)
 }, { immediate: true })
@@ -186,6 +205,9 @@ const openEdit = (type: keyof Game) => {
 }
 
 .routes-section { min-height: 180px; }
+.routes-section h3 { display: flex; align-items: center; gap: 6px; }
+/* 中文字形的视觉中心略低于行框中心。 */
+.route-progress { display: inline-flex; transform: translateY(1px); }
 .route-message { display: grid; min-height: 116px; place-items: center; color: var(--theme-text-muted); font-size: 13px; }
 .route-message.error { color: var(--theme-danger); }
 .section-empty { margin: 0; color: var(--theme-text-muted); font-size: 13px; }

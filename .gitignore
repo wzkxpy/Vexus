@@ -25,5 +25,5 @@ vite.config.ts.timestamp-*
 .vscode/
 
 # Personal files
-docs/
+notes/
 AGENTS.md

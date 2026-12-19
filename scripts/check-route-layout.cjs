@@ -36,11 +36,38 @@ assert.equal(layout.nodes.filter(item => item.isFork).length, 1)
 assert.equal(layout.edges.length, 4)
 assert.equal(layout.nodes.find(item => item.id === 'n-f').width, FORK_NODE_SIZE)
 assert.ok(layout.width > 420 && layout.height > 360)
-assert.match(routeTreeEdgePath(layout.edges[0]), /^M /)
+const branch = layout.edges[0]
+assert.match(routeTreeEdgePath(branch), /^M .* C /)
+assert.match(routeTreeEdgePath({ ...branch, to: { ...branch.to, y: 120 } }), / H .* Q .* V .* Q .* H /)
+assert.match(routeTreeEdgePath(layout.edges[1]), / C /)
+assert.match(routeTreeEdgePath(layout.edges[3]), /^M [\d.]+ [\d.]+ H [\d.]+$/)
 
 const wrapped = measureRouteNode({ ...route('long'), name: '一个很长很长很长很长很长很长的线路名称' }, measure)
 assert.ok(wrapped.nameLines.length > 1)
 assert.ok(wrapped.width <= 240)
+const locked = { ...route('locked'), status: 'Playing', name: '通往最终结局的隐藏角色个人线路特别篇', lockCondition: {} }
+const inline = measureRouteNode(locked, measure)
+assert.equal(measureRouteNode(route('短'), measure).width, 84)
+const label = route('普通线路名称')
+assert.deepEqual(measureRouteNode({ ...label, status: 'Completed' }, measure), measureRouteNode(label, measure))
+const plain = route('普通线路')
+assert.deepEqual(measureRouteNode(plain, measure), measureRouteNode({ ...plain, lockCondition: {} }, measure))
+// 相邻节点相差半行高度时，双行名称与单行名称的连线应在两个视图中保持水平。
+const pair = { version: 4, roots: [routePoint('p', 'a', 587.600006, 300.600006, [
+  routePoint('q', 'b', 849.999939, 309.099884)
+])] }
+for (const status of ['NotStarted', 'Playing', 'Completed', 'OnHold']) {
+  const items = new Map([['a', { ...locked, status }], ['b', route('b')]])
+  const editor = buildRouteLayout(pair, items, measure)
+  const overview = buildRouteLayout(pair, items, measure, 0, true)
+  assert.deepEqual(overview.nodes, editor.nodes.map(n => ({ ...n, y: n.y + 4, height: n.height - 8 })))
+  assert.deepEqual(overview.edges.map(routeTreeEdgePath), editor.edges.map(routeTreeEdgePath))
+  const { from, to } = overview.edges[0]
+  assert.ok(Math.abs(from.y + from.height / 2 - to.y - to.height / 2) < 0.001)
+}
+assert.ok(inline.nameLines.length > 1)
+assert.ok(inline.nameLines.every(line => measure(line, 13) + 2 * 12 + 5 <= inline.width))
+assert.ok(inline.height >= inline.nameLines.length * 17 + 14)
 
 autoLayoutRouteTree(tree, routesById, measure)
 for (const rootPoint of tree.roots) {

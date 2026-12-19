@@ -6,13 +6,12 @@ const os = require('node:os')
 const path = require('node:path')
 const Database = require('better-sqlite3')
 
-const { RouteRepository, RouteService, initDatabase, RouteTreeFileStore, RouteTreeService, unplacedRoutes } = loadFixture(`
+const { RouteRepository, RouteService, initDatabase, RouteTreeFileStore, RouteTreeService } = loadFixture(`
   export { RouteRepository } from './src/main/database/route.repo';
   export { RouteService } from './src/main/database/route.service';
   export { initDatabase } from './src/main/database';
   export { RouteTreeFileStore } from './src/main/services/routeTreeFile';
-  export { RouteTreeService } from './src/main/services/routeTree';
-  export { unplacedRoutes } from './src/shared/routeTree';`, { electron: { app: { isPackaged: true, getPath: () => base } } })
+  export { RouteTreeService } from './src/main/services/routeTree';`, { electron: { app: { isPackaged: true, getPath: () => base } } })
 
 const route = id => ({ id, gameId: 'game', name: id, description: null, color: '#5d82d8',
   type: 'character', lockCondition: null, status: 'NotStarted', playtime: 0 })
@@ -49,12 +48,10 @@ try {
   assert.deepEqual(loaded.routes.map(item => item.id), ['a', 'b'])
   assert.equal(loaded.tree.roots[0].children[0].routeId, 'b')
 
-  // 树允许只包含部分线路，其余线路保持“未放入”。
-  const subset = trees.save('game', [route('a'), route('b')], tree([routePoint('n-a', 'a', 24, 24)]))
-  assert.deepEqual(subset.routes.map(item => item.id), ['a', 'b'])
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).roots[0].children.length, 0)
-  const withUnplaced = trees.get('game')
-  assert.deepEqual(unplacedRoutes(withUnplaced.routes, withUnplaced.tree).map(item => item.id), ['b'])
+  // 缺失节点的草稿不能覆盖已保存的线路与布局。
+  assert.throws(() => trees.save('game', [route('a'), route('c')], tree([routePoint('n-a', 'a', 24, 24)])), /Missing route/)
+  assert.deepEqual(trees.get('game'), loaded)
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), raw)
 
   // 多根森林。
   const twoRoots = trees.save('game', [route('a'), route('b')],
@@ -63,12 +60,8 @@ try {
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).roots.length, 2)
   const twoLoaded = trees.get('game')
   assert.deepEqual(twoLoaded.routes.map(item => item.id), ['a', 'b'])
-  assert.deepEqual(unplacedRoutes(twoLoaded.routes, twoLoaded.tree).map(item => item.id), [])
-
-  // 空森林：所有线路保持未放入。
-  const empty = trees.save('game', [route('a'), route('b')], tree([]))
-  assert.equal(empty.tree.roots.length, 0)
-  assert.deepEqual(unplacedRoutes(empty.routes, empty.tree).map(item => item.id), ['a', 'b'])
+  assert.deepEqual(twoLoaded.tree, twoRoots.tree)
+  assert.throws(() => trees.save('game', [route('a'), route('b')], tree([])), /Missing route/)
 
   // 分叉点可以没有子节点，只要它确实是树上的点。
   const withFork = trees.save('game', [route('a')], tree([
@@ -91,6 +84,16 @@ try {
   trees.save('game', [route('a')], tree([routePoint('n-a', 'a', 24, 24)]))
   assert.deepEqual(repo.getByGame('game').map(item => item.id), ['a'])
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).roots[0].children.length, 0)
+
+  // 远程替换使用全新的 ID。若最终重命名失败，旧线路及其会话关联都要保留。
+  db.exec("INSERT INTO sessions(id,game_id,route_id,local_date,duration) VALUES('s','game','a','2026-12-01',120)")
+  const commit = store.commit
+  store.commit = () => { throw new Error('rename failed') }
+  assert.throws(() => trees.save('game',[route('new')],tree([routePoint('n-new', 'new', 24, 24)])), /rename failed/)
+  store.commit = commit
+  assert.equal(db.prepare('SELECT route_id FROM sessions').get().route_id,'a')
+  assert.equal(trees.get('game').routes[0].id,'a')
+  assert.ok(!fs.existsSync(file + '.tmp'))
 
   // 文件缺失：返回默认森林，不写回。
   fs.unlinkSync(file)

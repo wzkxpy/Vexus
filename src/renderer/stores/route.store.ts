@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { ROUTE_TREE_VERSION, type Route, type RouteStatus, type RouteTree } from '@/shared/types'
+import { ROUTE_TREE_VERSION, type CommunitySource, type Route, type RouteStatus, type RouteTree } from '@/shared/types'
 import { orderRoutesByTree } from '@/shared/routeTree'
 
 const EMPTY_TREE: RouteTree = { version: ROUTE_TREE_VERSION, roots: [] }
@@ -42,8 +42,8 @@ export const useRouteStore = defineStore('route', () => {
     }
   }
 
-  const saveGameRoutes = async (gameId: string, routes: Route[], tree: RouteTree, resetLockIds: string[] = []) => {
-    const saved = await window.databaseAPI.saveGameRouteTree(gameId, routes, tree, resetLockIds)
+  const saveGameRoutes = async (gameId: string, routes: Route[], tree: RouteTree, resetLockIds: string[] = [], source?: CommunitySource) => {
+    const saved = await window.databaseAPI.saveGameRouteTree(gameId, routes, tree, resetLockIds, source)
     routesByGame.value[gameId] = saved.routes
     treesByGame.value[gameId] = saved.tree
     errorByGame.value[gameId] = null

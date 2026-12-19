@@ -1,3 +1,4 @@
+import { independentRoots } from '@/shared/routeTree'
 import type {
   RouteTree,
   RouteTreeForkPoint,
@@ -93,16 +94,31 @@ export function cloneTree(tree: RouteTree): RouteTree {
   return { version: tree.version, roots: tree.roots.map(clonePoint) }
 }
 
-// 移出非根节点：children 提升到原位置；移出根节点会移除整棵子树。
+export function disconnectPoint(tree: RouteTree, pointId: string): boolean {
+  const context = findPointContext(tree, pointId)
+  if (!context?.parent) return false
+  context.parent.children.splice(context.index, 1)
+  tree.roots.push(...independentRoots([context.point]))
+  return true
+}
+
+// 移除分叉点只合并连接。删除线路时不能把子线路自动接到另一条线路上。
 export function removePoint(tree: RouteTree, pointId: string): boolean {
   const context = findPointContext(tree, pointId)
   if (!context) return false
   const { point, parent, rootIndex, index } = context
-  if (!parent) {
-    tree.roots.splice(rootIndex, 1)
+  if (point.type === 'fork') {
+    if (!parent) return false
+    parent.children.splice(index, 1, ...point.children)
     return true
   }
-  parent.children.splice(index, 1, ...point.children)
+  const children = independentRoots(point.children)
+  if (parent) {
+    parent.children.splice(index, 1)
+    tree.roots.push(...children)
+  } else {
+    tree.roots.splice(rootIndex, 1, ...children)
+  }
   return true
 }
 

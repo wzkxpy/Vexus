@@ -22,6 +22,12 @@ import type {
   Route,
   RouteStatus,
   RouteTree,
+  CommunityUpdate,
+  CommunityAccount,
+  CommunityLogin,
+  CommunitySubmission,
+  CommunitySource,
+  RouteContribution,
   Session,
   PendingSession,
   RecoveryEdit,
@@ -72,8 +78,14 @@ declare global {
         previousStartDate: string,
         previousEndDate: string
       ) => Promise<PlaytimeRangeData>
+      communityAccount: (refresh?: boolean) => Promise<CommunityAccount | null>
+      loginCommunity: (input: CommunityLogin) => Promise<CommunityAccount>
+      logoutCommunity: () => Promise<void>
+      communitySubmissions: () => Promise<CommunitySubmission[]>
+      previewCommunityRoutes: (gameId: string) => Promise<CommunityUpdate>
+      submitCommunityRoutes: (gameId: string, input: RouteContribution) => Promise<number>
       getGameRouteTree: (gameId: string) => Promise<{ routes: Route[]; tree: RouteTree }>
-      saveGameRouteTree: (gameId: string, routes: Route[], tree: RouteTree, resetLockIds?: string[]) =>
+      saveGameRouteTree: (gameId: string, routes: Route[], tree: RouteTree, resetLockIds?: string[], source?: CommunitySource) =>
         Promise<{ routes: Route[]; tree: RouteTree }>
       updateRouteStatus: (gameId: string, routeId: string, status: RouteStatus) => Promise<Route[]>
     },
@@ -113,6 +125,7 @@ declare global {
       buildGame: (source: ProviderSource, sourceId: string) => Promise<NewGame>
       fetchGameSection: (gameId: string, section: GameMetadataSection, source: ProviderSource) => Promise<ProviderSectionResult>
       fetchGameScores: (gameId: string) => Promise<ExternalScoreFetchResult>
+      importErogameScore: (gameId: string) => Promise<number | null>
     },
 
     callbackAPI: {

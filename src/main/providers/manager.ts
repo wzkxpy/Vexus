@@ -32,7 +32,6 @@ import {
   vndbToStaff,
   vndbToTags
 } from './vndb/mapper'
-import { ErogameScapeClient } from './erogame/client'
 import { isTransientNetworkError } from '../utils/network'
 import { getProxyAgent, getSetting } from '../settings'
 import { logger } from '../logger'
@@ -161,7 +160,8 @@ export async function fetchProviderSection(
 
 // 分数来自三个独立站点，任一项失败只记录错误，不阻断其他来源。
 export async function fetchGameScores(
-  externalIds: Game['externalIds']
+  externalIds: Game['externalIds'],
+  readErogameScore: (id: string) => Promise<number | null>
 ): Promise<ExternalScoreFetchResult> {
   const result: ExternalScoreFetchResult = { scores: {}, errors: [], skipped: [] }
   const tasks: Promise<void>[] = []
@@ -184,7 +184,11 @@ export async function fetchGameScores(
   }
 
   if (externalIds.erogameId) {
-    collect('erogame', () => fetchErogameScore(externalIds.erogameId!))
+    collect('erogame', async () => {
+      const score = await readErogameScore(externalIds.erogameId!)
+      if (score === null) throw new Error('已取消官网验证，原评分保持不变。')
+      return score
+    })
   } else {
     result.skipped.push('erogame')
   }
@@ -233,10 +237,6 @@ async function fetchVndbScore(sourceId: string): Promise<number | undefined> {
   } catch (error) {
     throw mapVndbIdError(error)
   }
-}
-
-async function fetchErogameScore(sourceId: string): Promise<number | undefined> {
-  return new ErogameScapeClient(getProxyAgent()).getMedianScore(sourceId)
 }
 
 function toScoreErrorMessage(error: unknown): string {

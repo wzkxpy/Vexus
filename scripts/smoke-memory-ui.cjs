@@ -260,6 +260,7 @@ async function check(win) {
     }
     await until("!!document.querySelector('dialog .note')")
     assert.equal((await scroll('dialog'))[0], false)
+    assert.deepEqual(await scroll('dialog .viewer'), [true, '4px'])
     assert.ok(await js("document.querySelector('dialog').offsetWidth <= Math.ceil(innerWidth * .94)"))
     win.webContents.sendInputEvent({ type: 'mouseMove', x: 5, y: 5 })
     if (width === 710) clickBackdrop()
@@ -277,7 +278,7 @@ async function check(win) {
   await until("document.querySelector('dialog img')?.naturalWidth === 800")
   assert.equal(await js("getComputedStyle(document.querySelector('dialog .route-name'), '::before').backgroundColor"), 'rgb(93, 130, 216)')
   assert.equal(await js("document.querySelector('dialog img').draggable"), false)
-  assert.deepEqual(await scroll('dialog .note'), [true, '5px'])
+  assert.equal((await scroll('dialog .note'))[0], false)
   assert.equal(await js("document.querySelector('dialog footer button').textContent.trim()"), '编辑')
   assert.equal(await js("document.activeElement.tagName"), 'DIALOG')
   assert.match(await js("document.querySelector('dialog time').textContent"), /^\d{4}\.\d\d\.\d\d \d\d:\d\d:\d\d$/)
@@ -292,19 +293,32 @@ async function check(win) {
     assert.equal(close[2], false)
     assert.notEqual(close[3], 'rgba(0, 0, 0, 0)')
     assert.equal((await scroll('dialog'))[0], false)
-    assert.equal(await js("document.querySelector('dialog footer').getBoundingClientRect().bottom <= innerHeight"), true)
+    assert.deepEqual(await scroll('dialog .viewer'), [true, '4px'])
+    const viewerSize = () => js("['dialog', 'dialog .stage'].map(s => document.querySelector(s).offsetHeight)")
+    const size = await viewerSize()
     const arrowTop = () => js("document.querySelector('dialog .next').getBoundingClientRect().top")
+    const bars = () => js("['dialog header','dialog footer'].map(s => document.querySelector(s).getBoundingClientRect().top)")
+    const fixed = await bars()
     const top = await arrowTop()
-    assert.ok(await js("document.querySelector('dialog .note').clientHeight === parseFloat(getComputedStyle(document.querySelector('dialog .note')).lineHeight)"))
-    await js("document.querySelector('dialog .note').scrollTop = 96")
+    assert.ok(await js("document.querySelector('dialog .note').clientHeight > parseFloat(getComputedStyle(document.querySelector('dialog .note')).lineHeight)"))
+    await js("document.querySelector('dialog .viewer').scrollTop = 96")
+    assert.ok(await arrowTop() < top)
+    assert.deepEqual(await bars(), fixed)
+    await js("document.querySelector('dialog .viewer').scrollTop = document.querySelector('dialog .viewer').scrollHeight")
+    assert.deepEqual(await bars(), fixed)
+    assert.ok(await js("document.querySelector('dialog .note').getBoundingClientRect().bottom <= document.querySelector('dialog footer').getBoundingClientRect().top"))
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
       await js(`document.querySelector('dialog').dispatchEvent(new KeyboardEvent('keydown', {key:'${key}'}))`)
       assert.equal(await arrowTop(), top)
-      assert.equal(await js("document.querySelector('dialog .note').scrollTop"), 0)
+      assert.equal(await js("document.querySelector('dialog .viewer').scrollTop"), 0)
+      assert.deepEqual(await viewerSize(), size)
+      if (key === 'ArrowRight') assert.equal((await scroll('dialog .viewer'))[0], false)
     }
   }
+  await js("document.querySelector('dialog .viewer').scrollTop = document.querySelector('dialog .viewer').scrollHeight")
   await js("document.querySelector('dialog footer button').click()")
   await until("document.activeElement.matches('textarea')")
+  assert.equal(await js("document.querySelector('dialog').scrollTop"), 0)
   await checkFields()
   await cancelPicker()
   assert.equal((await scroll('dialog'))[0], false)
@@ -324,6 +338,14 @@ async function check(win) {
   await until("document.activeElement.matches('dialog')")
   await js("document.querySelector('.stage').dispatchEvent(new PointerEvent('pointermove'))")
   await until("getComputedStyle(document.querySelector('.next')).opacity === '1'")
+  const arrowCenter = await js(`(() => {
+    const rect = document.querySelector('dialog .next').getBoundingClientRect()
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) }
+  })()`)
+  await hover(arrowCenter, 'dialog .next')
+  await wait(2000)
+  assert.ok(await js("document.querySelector('dialog .next:hover') && getComputedStyle(document.querySelector('dialog .next')).opacity === '1'"))
+  await hover({ ...arrowCenter, x: arrowCenter.x - 60 }, 'dialog .stage')
   await until("getComputedStyle(document.querySelector('.next')).opacity === '0'")
   win.setSize(1160,730)
   await wait(200)
@@ -344,6 +366,32 @@ async function check(win) {
     document.querySelector('dialog').dispatchEvent(new KeyboardEvent('keydown', {key}))
   }`)
   await until("document.querySelector('dialog img')?.naturalWidth === 300 && document.querySelectorAll('dialog img').length === 1")
+  // 回到第一张后按钮消失，后续连击仍落在原位置。
+  const prev = await js(`(() => {
+    const rect = document.querySelector('dialog .prev').getBoundingClientRect()
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) }
+  })()`)
+  await hover(prev, 'dialog .prev')
+  for (const clickCount of [1, 2, 3]) {
+    for (const type of ['mouseDown', 'mouseUp']) {
+      win.webContents.sendInputEvent({ type, button: 'left', clickCount, ...prev })
+    }
+    await wait(50)
+  }
+  await until("!document.querySelector('dialog .prev')")
+  assert.equal(await js("getSelection().isCollapsed"), true, '连击切图不应产生选区')
+  const next = await js(`(() => {
+    const rect = document.querySelector('dialog .next').getBoundingClientRect()
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) }
+  })()`)
+  await hover(next, 'dialog .next')
+  for (const clickCount of [1, 2, 3]) {
+    for (const type of ['mouseDown', 'mouseUp']) {
+      win.webContents.sendInputEvent({ type, button: 'left', clickCount, ...next })
+    }
+    await wait(50)
+    assert.equal(await js("getSelection().isCollapsed"), true, '连击下一张不应产生选区')
+  }
   console.log('PASS: preview, focus, route color, scrollbars, timestamp, navigation and image proportions')
 }
 

@@ -1,4 +1,15 @@
-import type { Route, RouteTree, RouteTreePoint } from './types'
+import type { Route, RouteTree, RouteTreePoint, RouteTreeRoutePoint } from './types'
+
+// 分叉点不能成为根，只展开前导分叉，保留每条线路下方的完整子树。
+export function independentRoots(points: RouteTreePoint[]): RouteTreeRoutePoint[] {
+  const roots: RouteTreeRoutePoint[] = []
+  const visit = (point: RouteTreePoint) => {
+    if (point.type === 'route') roots.push(point)
+    else point.children.forEach(visit)
+  }
+  points.forEach(visit)
+  return roots
+}
 
 // 先序遍历：根按数组顺序，父节点在前，子节点按数组顺序展开。
 export function flattenRoutePoints(tree: RouteTree): RouteTreePoint[] {
@@ -35,9 +46,4 @@ export function treeRouteIds(tree: RouteTree): Set<string> {
     if (point.type === 'route') ids.add(point.routeId)
   }
   return ids
-}
-
-export function unplacedRoutes(routes: Route[], tree: RouteTree): Route[] {
-  const placed = treeRouteIds(tree)
-  return routes.filter(route => !placed.has(route.id))
 }

@@ -1,0 +1,53 @@
+.route-node,
+.editor-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px var(--node-padding) 6px calc(var(--node-padding) + 7px);
+  border: 1px solid color-mix(in srgb, var(--theme-border) 80%, var(--theme-surface));
+  border-radius: 8px;
+  background: var(--theme-surface);
+  font-family: inherit;
+  text-align: left;
+}
+
+.route-node::before,
+.editor-node::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--route-color, var(--theme-border-strong));
+  pointer-events: none;
+}
+
+.route-node:hover,
+.editor-node:hover {
+  border-color: var(--theme-border-strong);
+  box-shadow: 0 2px 6px var(--theme-shadow);
+}
+
+.route-fork span,
+.fork-diamond {
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--theme-border-strong);
+  border-radius: 2px;
+  background: var(--theme-surface);
+  transform: rotate(45deg);
+}
+
+.edge-layer .wire {
+  fill: none;
+  stroke: color-mix(in srgb, var(--theme-border-strong) 72%, var(--theme-surface));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

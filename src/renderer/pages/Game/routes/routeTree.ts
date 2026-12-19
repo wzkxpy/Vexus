@@ -5,7 +5,8 @@ export const ROUTE_FONT_SIZE = 13
 export const ROUTE_PADDING = 10
 
 const CANVAS_PADDING = 24
-const ROUTE_MIN_WIDTH = 96
+const ROUTE_MIN_WIDTH = 84
+const OVERVIEW_INSET = 4
 const ROUTE_MAX_WIDTH = 240
 const AUTO_COLUMN_GAP = 72
 const AUTO_ROW_GAP = 24
@@ -48,7 +49,8 @@ interface NodeSize {
 export function measureRouteNode(route: Route, measure: (text: string, size: number) => number,
   fontSize = ROUTE_FONT_SIZE): NodeSize {
   const label = route.name.trim() ? route.name : '未命名线路'
-  const extra = ROUTE_PADDING * 2 + 5 + (route.type !== 'common' && route.lockCondition ? 25 : 0)
+  // 两侧内边距、左侧色条预留和两条边框，与 routeNode.css 保持一致。
+  const extra = ROUTE_PADDING * 2 + 7 + 2
   const width = Math.max(ROUTE_MIN_WIDTH,
     Math.min(ROUTE_MAX_WIDTH, Math.ceil(measure(label, fontSize) + extra)))
   const nameLines: string[] = []
@@ -62,7 +64,7 @@ export function measureRouteNode(route: Route, measure: (text: string, size: num
     line += character
   }
   nameLines.push(line)
-  const height = Math.max(44, nameLines.length * (fontSize + 4) + 30)
+  const height = Math.max(47, nameLines.length * (fontSize + 4) + 30)
   return { width, height, nameLines }
 }
 
@@ -78,9 +80,11 @@ const pointSize = (point: RouteTreePoint, routesById: Map<string, Route>,
 // 每个点都保存坐标；这里只把结构解析为可渲染节点和边。
 // bottomPadding 供编辑器画布保留拖放空间，概览页可由调用方去掉。
 export function buildRouteLayout(tree: RouteTree, routesById: Map<string, Route>,
-  measure: (text: string, size: number) => number, bottomPadding = CANVAS_PADDING): RouteTreeLayout {
+  measure: (text: string, size: number) => number, bottomPadding = CANVAS_PADDING, overview = false): RouteTreeLayout {
   const nodes: RouteLayoutNode[] = []
   const edges: RouteTreeEdge[] = []
+  // 概览不显示类型，上下等量收紧以保留编辑器的连线中心。
+  const inset = overview ? OVERVIEW_INSET : 0
 
   const visit = (point: RouteTreePoint | null): RouteLayoutNode | null => {
     if (!point) return null
@@ -91,7 +95,7 @@ export function buildRouteLayout(tree: RouteTree, routesById: Map<string, Route>
       const size = pointSize(point, routesById, measure)
       const node: RouteLayoutNode = {
         id: point.id, point, route, isFork: false,
-        x: point.x, y: point.y, width: size.width, height: size.height, nameLines: size.nameLines
+        x: point.x, y: point.y + inset, width: size.width, height: size.height - inset * 2, nameLines: size.nameLines
       }
       nodes.push(node)
       point.children.forEach((child, index) => {
@@ -171,12 +175,22 @@ export function autoLayoutRouteTree(tree: RouteTree, routesById: Map<string, Rou
 }
 
 export function routeTreeEdgePath({ from, to }: RouteTreeEdge): string {
-  const startX = from.x + from.width
+  // 连线延伸到分叉点中心，缩小方块时也不会露出断口。
+  const startX = from.x + (from.isFork ? from.width / 2 : from.width)
   const startY = from.y + from.height / 2
-  const endX = to.x
+  const endX = to.x + (to.isFork ? to.width / 2 : 0)
   const endY = to.y + to.height / 2
   const middleX = (startX + endX) / 2
-  return `M ${startX} ${startY} C ${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`
+  const start = `M ${startX} ${startY}`
+  if (Math.abs(endY - startY) < 0.001) return `${start} H ${endX}`
+  // 反向、紧邻或只有半行高度差时，用缓弯避免短促的台阶。
+  const r = 8
+  if (endX - startX < 2 * r || Math.abs(endY - startY) < 2 * r) {
+    return `${start} C ${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`
+  }
+  const dy = Math.sign(endY - startY) * r
+  return `${start} H ${middleX - r} Q ${middleX} ${startY} ${middleX} ${startY + dy}` +
+    ` V ${endY - dy} Q ${middleX} ${endY} ${middleX + r} ${endY} H ${endX}`
 }
 
 const CHILD_GAP_X = 72

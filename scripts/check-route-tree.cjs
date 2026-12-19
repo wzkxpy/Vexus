@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict')
 const loadFixture = require('./load-fixture.cjs')
 
-const { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft, orderRoutesByTree, treeRouteIds, unplacedRoutes } = loadFixture(`
+const { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft, orderRoutesByTree, treeRouteIds } = loadFixture(`
   export { parseRouteTree, reconcileRouteTree, validateRouteTreeDraft } from './src/main/services/routeTree';
-  export { orderRoutesByTree, treeRouteIds, unplacedRoutes } from './src/shared/routeTree';`)
+  export { orderRoutesByTree, treeRouteIds } from './src/shared/routeTree';`)
 
 const route = id => ({ id, gameId: 'g', name: id, description: null, color: '#5d82d8',
   type: 'character', lockCondition: null, status: 'NotStarted', playtime: 0 })
@@ -13,6 +13,26 @@ const routePoint = (id, routeId, x, y, children = []) =>
 const forkPoint = (id, x, y, children = []) =>
   ({ id, type: 'fork', routeId: null, x, y, children })
 const tree = roots => ({ version: 4, roots })
+
+const { removePoint, disconnectPoint, removeRouteFromTree } = loadFixture(
+  "export * from './src/renderer/pages/Game/routes/routeEditorModel'")
+const branch = routePoint('b', 'b', 180, 20, [routePoint('c', 'c', 350, 20)])
+const fork = forkPoint('f', 110, 20, [forkPoint('f2', 130, 20, [branch]), routePoint('d', 'd', 180, 180)])
+const draft = () => tree([routePoint('a', 'a', 0, 10, [structuredClone(fork)])])
+const deleted = draft()
+assert.ok(removeRouteFromTree(deleted, 'a'))
+assert.deepEqual(deleted.roots, [branch, fork.children[1]])
+const detached = draft()
+assert.ok(disconnectPoint(detached, 'f'))
+assert.deepEqual(detached.roots.slice(1), deleted.roots)
+assert.deepEqual(detached.roots[0].children, [])
+const middle = draft()
+assert.ok(removeRouteFromTree(middle, 'b'))
+assert.deepEqual(middle.roots[1], branch.children[0])
+assert.deepEqual([...treeRouteIds(middle)], ['a', 'd', 'c'])
+const merged = draft()
+assert.ok(removePoint(merged, 'f'))
+assert.deepEqual(merged.roots[0].children, fork.children)
 
 // 解析：多根、分叉点和 children。
 const valid = tree([
@@ -34,12 +54,12 @@ assert.throws(() => parseRouteTree(tree([routePoint('n-a', 'a', -1, 0)])), /coor
 assert.throws(() => parseRouteTree(tree([routePoint('n-a', 'a', 0, 0, [routePoint('n-a', 'b', 100, 0)])])), /Duplicate/)
 assert.doesNotThrow(() => parseRouteTree(tree([])))
 
-// 无文件：默认森林有一个根，其余线路作为子节点。
+// 无文件：所有线路独立排列。
 const defaultReconcile = reconcileRouteTree(null, [route('a'), route('b'), route('c')])
 assert.equal(defaultReconcile.repaired, true)
-assert.equal(defaultReconcile.tree.roots.length, 1)
+assert.equal(defaultReconcile.tree.roots.length, 3)
 assert.equal(defaultReconcile.tree.roots[0].routeId, 'a')
-assert.deepEqual(defaultReconcile.tree.roots[0].children.map(item => item.routeId), ['b', 'c'])
+assert.deepEqual(defaultReconcile.tree.roots.map(item => item.routeId), ['a', 'b', 'c'])
 assert.deepEqual(orderRoutesByTree([route('c'), route('b'), route('a')], defaultReconcile.tree).map(item => item.id), ['a', 'b', 'c'])
 
 // 多根保持独立；悬空子线路移除后 children 提升。
@@ -53,33 +73,37 @@ assert.equal(multi.tree.roots[0].routeId, 'a')
 assert.deepEqual(multi.tree.roots[0].children.map(item => item.routeId), ['b'])
 assert.equal(multi.tree.roots[1].routeId, 'c')
 
-// 根线路缺失时移除这棵子树；其他根保留。
+// 根线路缺失时保留下游线路。
 const missingRoot = reconcileRouteTree(tree([
   routePoint('n-gone', 'missing', 0, 0, [routePoint('n-b', 'b', 100, 0)]),
   routePoint('n-c', 'c', 0, 200)
 ]), [route('b'), route('c')])
 assert.equal(missingRoot.repaired, true)
-assert.deepEqual(missingRoot.tree.roots.map(root => root.routeId), ['c'])
-assert.deepEqual(unplacedRoutes([route('b'), route('c')], missingRoot.tree).map(item => item.id), ['b'])
+assert.deepEqual(missingRoot.tree.roots.map(root => root.routeId), ['b', 'c'])
 
-// 重复线路：跨根时保留第一个，后面的根丢弃。
+// 重复线路：跨根时保留第一个，后面的根提升其子线路。
 const duplicateRoot = reconcileRouteTree(tree([
   routePoint('n-a1', 'a', 0, 0),
   routePoint('n-a2', 'a', 0, 200, [routePoint('n-b', 'b', 100, 200)])
 ]), [route('a'), route('b')])
 assert.equal(duplicateRoot.repaired, true)
-assert.deepEqual(duplicateRoot.tree.roots.map(root => root.routeId), ['a'])
+assert.deepEqual(duplicateRoot.tree.roots.map(root => root.routeId), ['a', 'b'])
 
-// 空森林是有效状态；已有森林里的未引用线路保持未放入。
+// 空布局和部分布局都补足独立根，不改变已有节点。
 const empty = reconcileRouteTree(tree([]), [route('a')])
-assert.equal(empty.repaired, false)
-assert.equal(empty.tree.roots.length, 0)
-const subset = reconcileRouteTree(tree([routePoint('n-a', 'a', 0, 0)]), [route('a'), route('b')])
-assert.equal(subset.repaired, false)
-assert.deepEqual(unplacedRoutes([route('a'), route('b')], subset.tree).map(item => item.id), ['b'])
-assert.deepEqual([...treeRouteIds(subset.tree)], ['a'])
+assert.equal(empty.repaired, true)
+assert.equal(empty.tree.roots.length, 1)
+const subset = reconcileRouteTree(tree([routePoint('auto-b', 'a', 0, 90)]), [route('a'), route('b')])
+assert.equal(subset.repaired, true)
+assert.deepEqual([...treeRouteIds(subset.tree)], ['a', 'b'])
+assert.ok(subset.tree.roots[1].y > 90)
+assert.doesNotThrow(() => parseRouteTree(subset.tree))
+assert.equal(reconcileRouteTree(subset.tree, [route('a'), route('b')]).repaired, false)
 
 // 保存时严格校验。
+validateRouteTreeDraft(tree([]), [], 'g')
+assert.throws(() => validateRouteTreeDraft(tree([]), [route('a')], 'g'), /Missing route/)
+assert.throws(() => validateRouteTreeDraft(tree([routePoint('a', 'a', 0, 0)]), [route('a'), route('b')], 'g'), /Missing route/)
 validateRouteTreeDraft(tree([routePoint('n-a', 'a', 0, 0, [routePoint('n-b', 'b', 100, 100)]), routePoint('n-c', 'c', 0, 200)]),
   [route('a'), route('b'), route('c')], 'g')
 validateRouteTreeDraft(tree([routePoint('n-a', 'a', 0, 0, [forkPoint('n-f', 100, 0)])]), [route('a')], 'g')

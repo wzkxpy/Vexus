@@ -110,10 +110,13 @@ export class GameService {
     return result
   }
 
-  async fetchExternalScores(gameId: string): Promise<ExternalScoreFetchResult> {
+  async fetchExternalScores(
+    gameId: string,
+    readErogameScore: (id: string) => Promise<number | null>
+  ): Promise<ExternalScoreFetchResult> {
     const game = this.repo.get(gameId)
     if (!game) throw new UserError('Game not found')
-    return fetchGameScores(game.externalIds)
+    return fetchGameScores(game.externalIds, readErogameScore)
   }
 
   updateCharacters(gameId: string, characters: CharacterDraft[]): Promise<Game> {

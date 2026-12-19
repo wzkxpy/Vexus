@@ -20,6 +20,12 @@ import type {
   Route,
   RouteStatus,
   RouteTree,
+  CommunityUpdate,
+  CommunityAccount,
+  CommunityLogin,
+  CommunitySubmission,
+  CommunitySource,
+  RouteContribution,
   Session,
   PendingSession,
   RecoveryEdit,
@@ -94,11 +100,19 @@ contextBridge.exposeInMainWorld('databaseAPI', {
   ): Promise<PlaytimeRangeData> =>
     ipcRenderer.invoke('getPlaytimeRange', startDate, endDate, previousStartDate, previousEndDate),
 
+  communityAccount: (refresh?: boolean): Promise<CommunityAccount | null> => ipcRenderer.invoke('communityAccount', refresh),
+  loginCommunity: (input: CommunityLogin): Promise<CommunityAccount> => ipcRenderer.invoke('loginCommunity', input),
+  logoutCommunity: (): Promise<void> => ipcRenderer.invoke('logoutCommunity'),
+  communitySubmissions: (): Promise<CommunitySubmission[]> => ipcRenderer.invoke('communitySubmissions'),
+  previewCommunityRoutes: (gameId: string): Promise<CommunityUpdate> =>
+    ipcRenderer.invoke('previewCommunityRoutes', gameId),
+  submitCommunityRoutes: (gameId: string, input: RouteContribution): Promise<number> =>
+    ipcRenderer.invoke('submitCommunityRoutes', gameId, input),
   getGameRouteTree: (gameId: string): Promise<{ routes: Route[]; tree: RouteTree }> =>
     ipcRenderer.invoke('getGameRouteTree', gameId),
-  saveGameRouteTree: (gameId: string, routes: Route[], tree: RouteTree, resetLockIds: string[] = []):
+  saveGameRouteTree: (gameId: string, routes: Route[], tree: RouteTree, resetLockIds: string[] = [], source?: CommunitySource):
     Promise<{ routes: Route[]; tree: RouteTree }> =>
-    ipcRenderer.invoke('saveGameRouteTree', gameId, routes, tree, resetLockIds),
+    ipcRenderer.invoke('saveGameRouteTree', gameId, routes, tree, resetLockIds, source),
   updateRouteStatus: (gameId: string, routeId: string, status: RouteStatus): Promise<Route[]> =>
     ipcRenderer.invoke('updateRouteStatus', gameId, routeId, status)
 
@@ -162,7 +176,9 @@ contextBridge.exposeInMainWorld('providerAPI', {
   ): Promise<ProviderSectionResult> =>
     ipcRenderer.invoke('fetchGameSection', gameId, section, source),
   fetchGameScores: (gameId: string): Promise<ExternalScoreFetchResult> =>
-    ipcRenderer.invoke('fetchGameScores', gameId)
+    ipcRenderer.invoke('fetchGameScores', gameId),
+  importErogameScore: (gameId: string): Promise<number | null> =>
+    ipcRenderer.invoke('importErogameScore', gameId)
 })
 
 contextBridge.exposeInMainWorld('callbackAPI', {

@@ -4,7 +4,7 @@ import type { RouteTree } from '@/shared/types'
 
 const GAME_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
-// 树文件是线路结构的唯一来源；写入先落临时文件，再在数据库提交后替换正式文件。
+// 树文件是线路结构的唯一来源；先落临时文件，再在数据库事务结束前替换正式文件。
 export class RouteTreeFileStore {
   constructor(private baseDir: string) {}
 

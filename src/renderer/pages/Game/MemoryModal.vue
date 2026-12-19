@@ -7,21 +7,27 @@
       <strong>{{ editing ? current ? '编辑回忆' : '添加回忆' : (index + 1) + ' / ' + store.items.length }}</strong>
       <button class="close" aria-label="关闭" :disabled="busy" @click="close"><X :size="19" /></button>
     </header>
-    <div class="stage" :class="{ 'show-arrows': arrowsVisible }"
-      @pointermove="showArrows" @pointerleave="hideArrows">
-      <button v-if="index > 0 && !editing" class="prev" aria-label="上一张" @click="move(-1)"><ChevronLeft /></button>
-      <div class="frame" :class="{ picker: editing, filled: editing && src && !broken }" @dragover.prevent @drop.prevent="drop">
-        <MemorySlides v-if="!editing && current" :src="current.imagePath"
-          :previous="store.items[index - 1]?.imagePath" :next="store.items[index + 1]?.imagePath" />
-        <img v-else-if="src && !broken" :src="src" draggable="false" alt="游戏截图" @error="imageError">
-        <span v-else-if="src">图片不可用</span>
-        <button v-if="editing" ref="picker" class="choose" :autofocus="!current" :disabled="busy" @click="input?.click()">
-          <span v-if="src">更换图片</span>
-          <template v-else><ImagePlus :size="28" />点击选择、拖入或按 Ctrl + V 粘贴图片<small>PNG · JPEG · WebP</small></template>
-        </button>
-        <input ref="input" hidden type="file" accept=".png,.jpg,.jpeg,.webp" @change="select">
+    <div ref="viewer" class="viewer">
+      <div class="stage" :class="{ 'show-arrows': arrowsVisible }"
+        @pointermove="showArrows" @pointerleave="hideArrows">
+        <button v-if="index > 0 && !editing" class="prev" aria-label="上一张" @click="move(-1)"><ChevronLeft /></button>
+        <div class="frame" :class="{ picker: editing, filled: editing && src && !broken }" @dragover.prevent @drop.prevent="drop">
+          <MemorySlides v-if="!editing && current" :src="current.imagePath"
+            :previous="store.items[index - 1]?.imagePath" :next="store.items[index + 1]?.imagePath" />
+          <img v-else-if="src && !broken" :src="src" draggable="false" alt="游戏截图" @error="imageError">
+          <span v-else-if="src">图片不可用</span>
+          <button v-if="editing" ref="picker" class="choose" :autofocus="!current" :disabled="busy" @click="input?.click()">
+            <span v-if="src">更换图片</span>
+            <template v-else><ImagePlus :size="28" />点击选择、拖入或按 Ctrl + V 粘贴图片<small>PNG · JPEG · WebP</small></template>
+          </button>
+          <input ref="input" hidden type="file" accept=".png,.jpg,.jpeg,.webp" @change="select">
+        </div>
+        <button v-if="index < store.items.length - 1 && !editing" class="next" aria-label="下一张" @click="move(1)"><ChevronRight /></button>
       </div>
-      <button v-if="index < store.items.length - 1 && !editing" class="next" aria-label="下一张" @click="move(1)"><ChevronRight /></button>
+      <p v-if="!editing && current" class="note">
+        <template v-if="displayNote">{{ displayNote }}</template>
+        <span v-else class="empty-note" aria-hidden="true">•</span>
+      </p>
     </div>
     <form v-if="editing" @submit.prevent="save">
       <fieldset :disabled="busy">
@@ -47,10 +53,6 @@
       </fieldset>
     </form>
     <template v-else-if="current">
-      <p :key="current.id" class="note" :tabindex="displayNote ? 0 : undefined">
-        <template v-if="displayNote">{{ displayNote }}</template>
-        <span v-else class="empty-note" aria-hidden="true">•</span>
-      </p>
       <footer>
         <span class="caption">
           <time :datetime="new Date(current.capturedAt).toISOString()">{{ timestamp(current.capturedAt) }}</time>
@@ -85,6 +87,7 @@ const emit = defineEmits<{ close: [] }>()
 const ui = useUIStore()
 const store = useMemoryStore()
 const dialog = ref<HTMLDialogElement>()
+const viewer = ref<HTMLDivElement>()
 const input = ref<HTMLInputElement>()
 const picker = ref<HTMLButtonElement>()
 const editor = ref<HTMLTextAreaElement>()
@@ -116,6 +119,11 @@ function focusMode() {
 watch(editing, () => {
   hideArrows()
   focusMode()
+}, { flush: 'post' })
+// 编辑时滚动弹窗，查看时仅滚动图片和感想。
+watch([id, editing], () => {
+  if (dialog.value) dialog.value.scrollTop = 0
+  if (viewer.value) viewer.value.scrollTop = 0
 }, { flush: 'post' })
 onMounted(() => {
   document.addEventListener('paste', pasteImage)
@@ -292,11 +300,24 @@ dialog::backdrop { background: var(--theme-scrim); }
 dialog[open] { display: flex; flex-direction: column; }
 dialog.classic { --ratio: calc(4 / 3); }
 dialog.editing { width: min(580px, 94vw); }
-/* 图片优先让出高度，查看时只让长感想滚动，工具栏始终留在视口内。 */
-dialog:not(.editing) { overflow: hidden; }
-header, footer, form, .note, [role=alert] { flex: none; }
-dialog::-webkit-scrollbar, .note::-webkit-scrollbar, textarea::-webkit-scrollbar { width: 5px; }
-dialog::-webkit-scrollbar-thumb, .note::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb {
+dialog:not(.editing) { overflow: hidden; --side: 22px; }
+.editing .viewer { display: contents; }
+/* 中间区域只为一行感想预留高度，内容再长也不挤走顶栏和底栏。 */
+dialog:not(.editing) .viewer {
+  --note-space: 36px;
+  height: calc(min(468px, (94vw - 2 * var(--side) - 2px) / var(--ratio)) + var(--note-space));
+  min-height: 0;
+  overflow-y: auto;
+  --scrollbar-width: 4px;
+  margin-right: -12px;
+  padding-right: calc(12px - var(--scrollbar-width));
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+header, footer, form, [role=alert] { flex: none; }
+dialog::-webkit-scrollbar, textarea::-webkit-scrollbar { width: 5px; }
+.viewer::-webkit-scrollbar { width: var(--scrollbar-width); }
+dialog::-webkit-scrollbar-thumb, .viewer::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb {
   background: var(--theme-border-strong);
   border-radius: 999px;
 }
@@ -314,7 +335,12 @@ button:hover { background: var(--theme-accent-soft); }
 .close:hover { background: var(--theme-accent-soft); }
 button:disabled { opacity: .55; cursor: default; }
 .stage { position: relative; min-height: 0; }
-dialog:not(.editing) .stage { width: 100%; aspect-ratio: var(--ratio); }
+/* 连击切图时避免浏览器把计数和图片一起选中。 */
+dialog:not(.editing) :is(header, .stage) { user-select: none; }
+dialog:not(.editing) .stage {
+  width: 100%; max-width: calc(468px * var(--ratio));
+  height: calc(100% - var(--note-space));
+}
 dialog:not(.editing) .frame { position: absolute; inset: 0; }
 .frame { position: relative; width: 100%; height: 100%; justify-content: center;
   background: var(--theme-surface-muted); border-radius: 10px; }
@@ -335,17 +361,17 @@ dialog:not(.editing) .frame { position: absolute; inset: 0; }
   opacity: 0; pointer-events: none; transition: opacity .2s, background .2s; }
 .prev { left: 10px; }
 .next { right: 10px; }
-.show-arrows :is(.prev, .next), .stage :is(.prev, .next):focus-visible { opacity: 1; pointer-events: auto; }
+.show-arrows :is(.prev, .next),
+.stage:has(> :is(.prev, .next):hover) :is(.prev, .next),
+.stage :is(.prev, .next):focus-visible { opacity: 1; pointer-events: auto; }
 .stage :is(.prev, .next):hover { background: #111b; }
 @media (hover: none) {
   .prev, .next, .filled .choose span { opacity: 1; pointer-events: auto; }
 }
-/* 有无感想都占一行，切图时保持图片和左右按钮的位置不变。 */
-.note { margin: 12px 0 0; padding-right: 6px; white-space: pre-wrap; overflow-wrap: anywhere;
-  line-height: 24px; height: 1lh; overflow-y: auto; overscroll-behavior: contain; }
+.note { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 24px; }
 .empty-note { color: var(--theme-text-muted); }
 footer { justify-content: flex-end; margin-top: 14px; }
-.note + footer { margin-top: 6px; }
+dialog:not(.editing) footer { margin-top: 6px; }
 .caption { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
   min-height: 40px; line-height: 18px;
   color: var(--theme-text-muted); min-width: 0; font-size: 13px; }
@@ -370,6 +396,7 @@ textarea { field-sizing: content; resize: none; line-height: 1.5; min-height: ca
   max-height: clamp(104px, 94vh - 380px, 200px); overflow-y: auto; }
 @media (max-height: 560px) {
   dialog { padding: 10px 16px; }
+  dialog:not(.editing) { --side: 16px; }
   header { margin-bottom: 6px; }
   label, footer { margin-top: 8px; }
 }

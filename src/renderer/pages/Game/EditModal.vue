@@ -138,6 +138,16 @@
         </template>
 
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
+        <div v-if="type === 'externalScore' && pageImportError" class="score-notice" role="status">
+          <div>
+            <strong>批评空间评分未更新</strong>
+            <p>{{ pageImportError }}</p>
+          </div>
+          <button type="button" class="btn import-score" :disabled="fetching || saving" @click="importScore">
+            <ExternalLink :size="14" aria-hidden="true" />
+            从官网导入
+          </button>
+        </div>
         <p v-if="hintMessage" class="hint-message">{{ hintMessage }}</p>
       </div>
 
@@ -186,7 +196,7 @@ import type {
 import { useGameStore } from '@/renderer/stores/game.store'
 import { useRoute } from 'vue-router'
 import CloseButton from '@/renderer/components/CloseButton.vue'
-import { FolderOpen } from '@lucide/vue'
+import { ExternalLink, FolderOpen } from '@lucide/vue'
 import { computeTitleSplit } from '@/shared/utils/title'
 
 const route = useRoute()
@@ -204,6 +214,7 @@ const fetching = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
 const hintMessage = ref('')
+const pageImportError = ref('')
 const updatableSections: GameMetadataSection[] = ['basicInfo', 'staff', 'tags', 'description']
 const availableSources = computed<ProviderSource[]>(() => {
   const current = game.value
@@ -350,17 +361,35 @@ async function updateFromProvider() {
   }
 }
 
+async function importScore() {
+  if (!game.value || fetching.value || saving.value) return
+  fetching.value = true
+  try {
+    const score = await window.providerAPI.importErogameScore(game.value.id)
+    if (score !== null) {
+      form.externalScore.erogame = score
+      pageImportError.value = ''
+    }
+  } catch (error) {
+    pageImportError.value = getErrorMessage(error)
+  } finally {
+    fetching.value = false
+  }
+}
+
 async function updateScores() {
   if (!game.value || fetching.value || saving.value || !canUpdate.value) return
   fetching.value = true
   errorMessage.value = ''
   hintMessage.value = ''
   try {
+    pageImportError.value = ''
     const result = await window.providerAPI.fetchGameScores(game.value.id)
     form.externalScore = { ...form.externalScore, ...result.scores }
 
     if (result.errors.length > 0) {
-      errorMessage.value = result.errors
+      pageImportError.value = result.errors.find(error => error.key === 'erogame')?.message ?? ''
+      errorMessage.value = result.errors.filter(error => error.key !== 'erogame')
         .map(error => `${scoreLabels[error.key]}：${error.message}`)
         .join('；')
     }
@@ -709,7 +738,51 @@ textarea.large {
   font-size: 13px;
 }
 
-.error-message + .hint-message {
+.score-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--theme-accent-soft);
+  font-size: 14px;
+}
+
+.score-notice > div {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+.score-notice p {
+  margin: 4px 0 0;
+  color: var(--theme-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.btn.import-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--theme-surface);
+  background: var(--theme-accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.btn.import-score:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--theme-accent) 88%, var(--theme-surface));
+}
+
+.btn.import-score:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: 3px;
+}
+
+.error-message + .hint-message, .score-notice + .hint-message {
   margin-top: 8px;
 }
 

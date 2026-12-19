@@ -1,3 +1,4 @@
+import { validateRouteDependencies } from '@/shared/routeValidation'
 import { ROUTE_STATUS_OPTIONS, type Route, type RouteLockCondition, type RouteStatus } from '@/shared/types'
 import { getRouteLockState } from '@/shared/routeLocks'
 import { isRouteColor } from '@/shared/routeColors'
@@ -43,7 +44,7 @@ export class RouteService {
   }
 
   
-  saveGameRoutes(gameId: string, routes: Route[], resetLockIds: string[] = []): Route[] {
+  saveGameRoutes(gameId: string, routes: Route[], resetLockIds: string[] = [], commitTree?: () => void): Route[] {
     if (!gameId) throw new Error('Game id required')
     if (!Array.isArray(routes)) throw new Error('Routes must be an array')
     if (!Array.isArray(resetLockIds) || resetLockIds.some(id => typeof id !== 'string')) throw new Error('Invalid lock reset ids')
@@ -76,33 +77,13 @@ export class RouteService {
       if (route.type === 'common') route.lockCondition = null
       if (route.lockCondition) route.lockCondition.unlocked = !resetLockIds.includes(route.id) && current.get(route.id)?.lockCondition?.unlocked === true
     }
-    this.validateRouteDependencies(normalized)
+    validateRouteDependencies(normalized)
     this.repo.saveForGame(gameId, normalized)
-    return this.refreshLocks(gameId)
+    const saved = this.refreshLocks(gameId)
+    // 文件替换失败时，SQLite 仍能回滚线路删除和会话解绑。
+    commitTree?.()
+    return saved
     })
-  }
-
-
-  // 校验线路依赖关系，确保不存在循环依赖、前置线路必须存在于同一游戏中、不能引用自身
-  private validateRouteDependencies(routes: Route[]): void {
-    // 按最终草稿校验，因此同时新增前置线路有效，删除仍被引用的线路会失败
-    const byId = new Map(routes.map(route => [route.id, route]))
-    // visiting 记录当前检查路径，visited 记录已完成检查的线路
-    const visiting = new Set<string>()
-    const visited = new Set<string>()
-    const visit = (id: string) => {
-      if (visiting.has(id)) throw new Error('Circular route prerequisites')
-      if (visited.has(id)) return
-      visiting.add(id)
-      for (const preId of byId.get(id)!.lockCondition?.preRouteIds ?? []) {
-        if (!byId.has(preId)) throw new Error('Prerequisite route must exist in the same game')
-        if (preId === id) throw new Error('Route cannot require itself')
-        visit(preId)
-      }
-      visiting.delete(id)
-      visited.add(id)
-    }
-    for (const route of routes) visit(route.id)
   }
 
 

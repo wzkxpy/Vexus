@@ -18,6 +18,7 @@
 
         <!-- 切换时重建滚动容器，使新分组从顶部开始；表单值保留在 form 中。 -->
         <div :key="activeSection" class="settings-content">
+          <CommunitySettings v-if="activeSection === 'community'" />
           <!-- 常规设置 -->
           <section v-if="activeSection === 'general'" class="setting-section">
             <div class="setting-card">
@@ -185,6 +186,7 @@ import { Download, ExternalLink, Eye, EyeOff, FileText, FolderOpen, Gamepad2 } f
 import { APP_THEMES, DEFAULT_THEME, type AppInfo, type AppTheme, type Settings } from '@/shared/types'
 import { useUIStore } from '@/renderer/stores/ui.store'
 import { useSettingsStore } from '@/renderer/stores/settings.store'
+import CommunitySettings from './CommunitySettings.vue'
 
 // 页面内复用的“标题 + 控件”设置行。
 const SettingRow = defineComponent({
@@ -196,6 +198,7 @@ const sections = [
   { id: 'display', label: '游戏' },
   { id: 'network', label: '数据与网络' },
   { id: 'tools', label: '外部工具' },
+  { id: 'community', label: 'VexusDB' },
   { id: 'about', label: '关于' }
 ]
 const themeLabels: Record<AppTheme, string> = {
