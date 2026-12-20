@@ -46,7 +46,6 @@ const close = () => window.windowAPI.close()
   display: flex;
   align-items: center;
   gap: 2px;
-  /* padding: 6px; */
   margin-right: 10px;
   border-radius: 999px;
   background: var(--theme-surface-glass);

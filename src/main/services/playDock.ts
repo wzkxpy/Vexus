@@ -1,3 +1,4 @@
+import { sendEvent } from '../ipc/events'
 import { screen, type BrowserWindow, type Display, type Point, type WebContents } from 'electron'
 import Store from 'electron-store'
 import type { DockAction, DockCapture, DockSnapshot } from '@/shared/types/playDock'
@@ -97,7 +98,7 @@ export class PlayDock {
   private fail(error: unknown) {
     logger.warn('dock', 'window unavailable', error)
     this.dismiss(true)
-    if (!this.main.isDestroyed()) this.main.webContents.send('dock:error')
+    if (!this.main.isDestroyed()) sendEvent(this.main.webContents, 'dock:error')
   }
 
   private display() {
@@ -182,7 +183,7 @@ export class PlayDock {
       catch (error) { logger.warn('dock', 'route label unavailable', error) }
     }
     if (this.loading) this.pending = capture
-    else this.win.webContents.send('dock:captured', capture)
+    else sendEvent(this.win.webContents, 'dock:captured', capture)
   }
 
   capture(sender: WebContents) {
@@ -210,7 +211,7 @@ export class PlayDock {
 
   private refreshMemories() {
     // 输入期间主窗口处于隐藏状态，离开编辑器时再刷新列表。
-    if (this.changedGame && !this.main.isDestroyed()) this.main.webContents.send('memory:captured', this.changedGame)
+    if (this.changedGame && !this.main.isDestroyed()) sendEvent(this.main.webContents, 'memory:captured', this.changedGame)
     this.changedGame = undefined
   }
 
@@ -240,7 +241,7 @@ export class PlayDock {
           win.showInactive()
           this.hiddenMain = true
           this.main.hide()
-          if (this.pending) win.webContents.send('dock:captured', this.pending)
+          if (this.pending) sendEvent(win.webContents, 'dock:captured', this.pending)
           this.pending = undefined
           break
         case 'restore':

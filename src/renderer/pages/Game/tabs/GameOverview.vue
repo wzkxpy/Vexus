@@ -120,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Game } from '@/shared/types';
+import type { GameEditType } from '../gameEditForm'
 import { useGameStore } from '@/renderer/stores/game.store'
 import { computed, defineAsyncComponent, onBeforeUnmount, watch } from 'vue';
 import { treeRouteIds } from '@/shared/routeTree'
@@ -173,7 +173,7 @@ const handleAvatarError = (event: Event) => {
 }
 
 // 编辑模式
-const openEdit = (type: keyof Game) => {
+const openEdit = (type: GameEditType) => {
   uiStore.activeModal = 'edit-' + type
 }
 </script>

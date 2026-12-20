@@ -1,10 +1,10 @@
-// src/main/services/game.service.ts
 import type { GameRepository } from './game.repo'
 import { GAME_METADATA_SECTIONS, GAME_MEDIA_TYPES, type GameMediaType } from '@/shared/types'
 import type {
   CharacterDraft,
   ExternalScoreFetchResult,
   Game,
+  GamePatch,
   GameMetadataSection,
   NewGame,
   ProviderSource
@@ -79,9 +79,16 @@ export class GameService {
     return true
   }
 
-  // 全量更新
-  updateGame(game: Game) {
-    this.repo.update(game)
+  updateGame(id: string, patch: GamePatch): Game {
+    if (typeof id !== 'string' || !id || !patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      throw new UserError('无效的游戏编辑请求')
+    }
+    return this.repo.transaction(() => {
+      this.repo.update(id, patch)
+      const saved = this.repo.get(id)
+      if (!saved) throw new UserError('游戏不存在')
+      return saved
+    })
   }
 
   async fetchMetadataSection(

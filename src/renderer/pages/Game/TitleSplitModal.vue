@@ -212,17 +212,6 @@ function autoSplit() {
   localizedPhase.value = 'main'
 }
 
-// 保存划分结果
-// function save() {
-//   const titleSplit: TitleSplit = [
-//     originalSplit.value[0],
-//     originalSplit.value[1],
-//     localizedSplit.value[0],
-//     localizedSplit.value[1]
-//   ]
-//   gameActions.updateTitleSplit(route.params.id as string, titleSplit)
-//   uiStore.activeModal = null
-// }
 function save() {
   emit('save', [
     originalSplit.value[0],

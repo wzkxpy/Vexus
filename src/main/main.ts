@@ -3,7 +3,8 @@ import { app, BrowserWindow, dialog, powerMonitor, Menu, nativeImage, protocol, 
 import { createWindow } from './window';
 import { PlayDock } from './services/playDock'
 import { gameEvents } from './services/gameEvents'
-import { registerMemoryIPC, registerWindowIPC, registerDBIPC, registerLaunchIPC, registerProviderIPC, registerSettingsIPC, registerFileIPC, registerClipboardIPC, registerBackupIPC, registerLogIPC } from './ipc';
+import { registerIPC } from './ipc'
+import { sendEvent } from './ipc/events'
 import Database from 'better-sqlite3'
 import { initDatabase } from './database/index'
 import { MemoryRepository } from './database/memory.repo'
@@ -248,14 +249,14 @@ async function bootstrap() {
   gameEvents.on('stopped', gameId => {
     if (isQuitting || win.isDestroyed()) return
     dock.stop(gameId)
-    win.webContents.send('game:stopped', { gameId })
+    sendEvent(win.webContents, 'game:stopped', { gameId })
   })
   gameEvents.on('captured', (id, memory) => {
     if (memory) dock.captured(memory)
-    if (!win.isDestroyed()) win.webContents.send('memory:captured', id)
+    if (!win.isDestroyed()) sendEvent(win.webContents, 'memory:captured', id)
   })
   gameEvents.on('checkpointError', message => {
-    if (!win.isDestroyed()) win.webContents.send('session:checkpointError', message)
+    if (!win.isDestroyed()) sendEvent(win.webContents, 'session:checkpointError', message)
   })
   if (startHidden && !tray) win.show()
   // 关闭按钮只隐藏到托盘，真正退出走托盘菜单。
@@ -266,17 +267,10 @@ async function bootstrap() {
     win.hide()
   })
 
-  // 注册 IPC 处理器
-  registerWindowIPC(win, dock)
-  registerMemoryIPC(memoryService)
-  registerDBIPC(gameService, sessionService, sessionImportService, routeService, routeTreeService) // Register database-related IPC handlers
-  registerBackupIPC(backupService)
-  registerFileIPC()
-  registerClipboardIPC()
-  registerLaunchIPC() // Register IPC handlers for launching games
-  registerSettingsIPC(voiceActorAliasService) // Register IPC handlers for settings management
-  registerProviderIPC(gameService) // Register IPC handlers for external metadata providers
-  registerLogIPC()
+  registerIPC(win, dock, {
+    gameService, memoryService, routeService, routeTreeService,
+    sessionService, sessionImportService, backupService, voiceActorAliasService
+  })
 }
 
 app.whenReady().then(bootstrap).catch(error => {

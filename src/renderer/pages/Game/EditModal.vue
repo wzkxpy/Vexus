@@ -47,15 +47,15 @@
           <div class="score-fields">
             <label class="score-field">
               <span class="field-label">批评空间</span>
-              <input v-model="form.externalScore!.erogame" placeholder="0 – 100" />
+              <input v-model="form.externalScore.erogame" placeholder="0 – 100" />
             </label>
             <label class="score-field">
               <span class="field-label">Bangumi</span>
-              <input v-model="form.externalScore!.bgm" placeholder="0 – 10" />
+              <input v-model="form.externalScore.bgm" placeholder="0 – 10" />
             </label>
             <label class="score-field">
               <span class="field-label">VNDB</span>
-              <input v-model="form.externalScore!.vndb" placeholder="0 – 10" />
+              <input v-model="form.externalScore.vndb" placeholder="0 – 10" />
             </label>
           </div>
         </template>
@@ -90,19 +90,19 @@
             </label>
             <label class="field">
               <span class="field-label">开发商</span>
-              <input v-model="form.basicInfo!.developer" placeholder="请输入开发商" />
+              <input v-model="form.basicInfo.developer" placeholder="请输入开发商" />
             </label>
             <label class="field">
               <span class="field-label">发行商</span>
-              <input v-model="form.basicInfo!.publisher" placeholder="请输入发行商" />
+              <input v-model="form.basicInfo.publisher" placeholder="请输入发行商" />
             </label>
             <label class="field">
               <span class="field-label">发售日期</span>
-              <input v-model="form.basicInfo!.releaseDate" placeholder="yyyy-mm-dd" />
+              <input v-model="form.basicInfo.releaseDate" placeholder="yyyy-mm-dd" />
             </label>
             <label class="field">
               <span class="field-label">预计时长</span>
-              <input v-model="form.basicInfo!.estimatedTime" placeholder="-h-m" />
+              <input v-model="form.basicInfo.estimatedTime" placeholder="-h-m" />
             </label>
           </div>
         </template>
@@ -120,19 +120,19 @@
           <div class="field-grid">
             <label class="field">
               <span class="field-label">企划</span>
-              <input v-model="form.staff!.planner" placeholder="请输入企划" />
+              <input v-model="form.staff.planner" placeholder="请输入企划" />
             </label>
             <label class="field">
               <span class="field-label">剧本</span>
-              <input v-model="form.staff!.scenario" placeholder="请输入剧本" />
+              <input v-model="form.staff.scenario" placeholder="请输入剧本" />
             </label>
             <label class="field">
               <span class="field-label">原画</span>
-              <input v-model="form.staff!.artist" placeholder="请输入原画" />
+              <input v-model="form.staff.artist" placeholder="请输入原画" />
             </label>
             <label class="field">
               <span class="field-label">音乐</span>
-              <input v-model="form.staff!.music" placeholder="请输入音乐" />
+              <input v-model="form.staff.music" placeholder="请输入音乐" />
             </label>
           </div>
         </template>
@@ -197,7 +197,9 @@ import { useGameStore } from '@/renderer/stores/game.store'
 import { useRoute } from 'vue-router'
 import CloseButton from '@/renderer/components/CloseButton.vue'
 import { ExternalLink, FolderOpen } from '@lucide/vue'
-import { computeTitleSplit } from '@/shared/utils/title'
+import {
+  buildGamePatch, createGameEditForm, editTitles, GameEditValidationError, type GameEditType
+} from './gameEditForm'
 
 const route = useRoute()
 const gameStore = useGameStore()
@@ -206,10 +208,11 @@ const game = computed(() => {
   return gameStore.getGameById(id)
 })
 
-const props = defineProps<{ type: keyof Game | 'personalScore' }>()
+const props = defineProps<{ type: GameEditType }>()
 const emit = defineEmits(['close'])
 
-const form = reactive<Record<string, any>>({})
+const original = game.value ? { ...game.value } : undefined
+const form = reactive(createGameEditForm(original))
 const fetching = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
@@ -238,59 +241,27 @@ const scoreIdFields: Record<ExternalScoreKey, keyof Game['externalIds']> = {
 }
 const scoreKeys = Object.keys(scoreLabels) as ExternalScoreKey[]
 
+const providerSection = computed(() => updatableSections.find(section => section === props.type))
 const canUpdate = computed(() => {
   if (props.type === 'externalScore') {
     return scoreKeys.some(key => Boolean(game.value?.externalIds[scoreIdFields[key]]))
   }
   return (
-    updatableSections.includes(props.type as GameMetadataSection) &&
+    !!providerSection.value &&
     availableSources.value.length > 0
   )
 })
 
-// 初始化 form 数据
-if (game.value) {
-  if (props.type === 'personalScore') {
-    const score = game.value.record.personalScore
-    form.personalScore = score == null ? '' : String(score)
-  } else {
-    const value = game.value[props.type]
-    if (typeof value === 'object' && value !== null) {
-      form[props.type] = Array.isArray(value)
-        ? [...value]
-        : { ...value }
-    } else {
-      form[props.type] = value
-    }
-  }
-
-  if (props.type === 'basicInfo') {
-    form.originalTitle = game.value.originalTitle
-    form.localizedTitle = game.value.localizedTitle ?? ''
-    form.series = game.value.series ?? ''
-  }
-}
 
 const tagsInput = computed({
   get: () =>
-    (form.tags as string[] | undefined)?.join(', ') ?? '',
+    form.tags?.join(', ') ?? '',
   set: (val: string) => {
     form.tags = val.split(',').map(t => t.trim())
   }
 })
 
-const title = computed(() => {
-  const map: Record<string, string> = {
-    exePath: '游戏路径',
-    description: '游戏简介',
-    basicInfo: '基础信息',
-    externalScore: '网站评分',
-    personalScore: '我的评分',
-    tags: '标签',
-    staff: '制作人员'
-  }
-  return map[props.type] || ''
-})
+const title = computed(() => editTitles[props.type])
 
 function close() {
   if (!fetching.value && !saving.value) emit('close')
@@ -344,13 +315,14 @@ function getErrorMessage(error: unknown) {
 }
 
 async function updateFromProvider() {
+  if (!providerSection.value) return
   if (!game.value || fetching.value || saving.value || !canUpdate.value) return
   fetching.value = true
   errorMessage.value = ''
   try {
     const result = await window.providerAPI.fetchGameSection(
       game.value.id,
-      props.type as GameMetadataSection,
+      providerSection.value,
       updateSource.value
     )
     applySection(result)
@@ -412,76 +384,19 @@ async function handleUpdate() {
   await updateFromProvider()
 }
 
-function parseScore(value: unknown, label: string, max: number): number | undefined {
-  const text = String(value ?? '').trim()
-  if (!text) return undefined
-  const score = Number(text)
-  if (!Number.isFinite(score) || score < 0 || score > max) {
-    throw new Error(`${label}评分应为 0–${max} 的数字。`)
-  }
-  return score
-}
-
 const handleSave = async () => {
   if (!game.value || fetching.value || saving.value) return
   saving.value = true
   errorMessage.value = ''
   try {
-    // personalScore 不是 Game 顶层字段，payload 需单独组装避免污染游戏对象
-    const payload: Partial<Game> = props.type === 'personalScore' ? {} : { ...form } as Partial<Game>
-    if (props.type === 'basicInfo') {
-      const originalTitle = String(form.originalTitle ?? '').trim()
-      if (!originalTitle) {
-        errorMessage.value = '游戏原名不能为空。'
-        return
-      }
-
-      const localizedTitle = String(form.localizedTitle ?? '').trim() || undefined
-      payload.originalTitle = originalTitle
-      payload.localizedTitle = localizedTitle
-      payload.series = String(form.series ?? '').trim() || undefined
-      if (
-        originalTitle !== game.value.originalTitle ||
-        localizedTitle !== (game.value.localizedTitle || undefined)
-      ) {
-        payload.titleSplit = computeTitleSplit(originalTitle, localizedTitle)
-      }
-    }
-
-    if (props.type === 'externalScore') {
-      const scores = form.externalScore ?? {}
-      try {
-        payload.externalScore = {
-          erogame: parseScore(scores.erogame, '批评空间', 100),
-          bgm: parseScore(scores.bgm, 'Bangumi', 10),
-          vndb: parseScore(scores.vndb, 'VNDB', 10)
-        }
-      } catch (error) {
-        errorMessage.value = error instanceof Error ? error.message : '评分格式不正确。'
-        return
-      }
-    }
-
-    if (props.type === 'personalScore') {
-      const raw = String(form.personalScore ?? '').trim()
-      let score: number | undefined
-      if (raw !== '') {
-        const parsed = Number(raw)
-        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 10) {
-          errorMessage.value = '评分应为 1–10 的数字。'
-          return
-        }
-        score = parsed
-      }
-      payload.record = {
-        ...game.value.record,
-        personalScore: score
-      }
-    }
-
-    await gameStore.updateGame(game.value.id, payload)
+    const payload = buildGamePatch(props.type, form, original)
+    await gameStore.updateGame(game.value.id, payload, original)
     emit('close')
   } catch (error) {
+    if (error instanceof GameEditValidationError) {
+      errorMessage.value = error.message
+      return
+    }
     console.error('Failed to save game metadata:', error)
     errorMessage.value = '保存失败，请重试。'
   } finally {

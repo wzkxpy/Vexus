@@ -52,7 +52,8 @@ async function check(root, db) {
   assert.equal(cover(), next)
   assert.equal((await sharp(fs.readFileSync(file(next))).metadata()).format, 'webp')
   assert.equal(fs.existsSync(file(original.media.coverPath)), false)
-  service.updateGame(original)
+  assert.throws(() => service.updateGame(original.id, { media: original.media }))
+  service.updateGame(original.id, { originalTitle: 'Edited' })
   assert.equal(cover(), next, '旧编辑快照不能恢复旧路径')
 
   // 失败时必须同时保留原引用和磁盘上的旧图。

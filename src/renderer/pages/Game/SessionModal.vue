@@ -39,7 +39,7 @@
                     </label>
                   </template>
                   <label v-else>时长（分钟）
-                    <input type="number" v-model.number="edit.duration_m" required :disabled="savingSession"
+                    <input type="number" v-model.number="edit.durationMinutes" required :disabled="savingSession"
                       @keydown="blockInvalidKeys" @input="fixDuration" min="0" max="1440" />
                   </label>
                   <label>线路
@@ -146,16 +146,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useSessionStore } from '@/renderer/stores/session.store'
 import { useUIStore } from '@/renderer/stores/ui.store'
 import { useGameStore } from '@/renderer/stores/game.store'
 import { useRouteStore } from '@/renderer/stores/route.store'
 import { buildSessionExport } from '@/shared/sessionExport'
-import type { Session, SessionSource } from '@/shared/types'
+import type { Session } from '@/shared/types'
 import { useRoute } from 'vue-router'
 import { formatLocalDate, formatLocalTime } from '@/shared/utils'
 import { Check, Copy, GitBranch, History, Import, Pencil, Plus, Trash2, X } from '@lucide/vue'
+import { useSessionEditor } from './useSessionEditor'
 import SessionImportModal from './SessionImportModal.vue'
 
 const emit = defineEmits(['close'])
@@ -190,7 +191,10 @@ const showImportModal = ref(false)
 const savedExtraSeconds = ref(game.value?.record.extraPlaytime ?? 0)
 const extraMinutes = ref(formatExtraMinutes(savedExtraSeconds.value))
 const savingExtra = ref(false)
-const savingSession = ref(false)
+const {
+  editingId, draftSession, savingSession, mode, edit,
+  createSession, startEdit, cancel, fixDuration, save
+} = useSessionEditor(() => game.value?.id, defaultRouteId)
 const extraError = ref('')
 
 const normalizedExtraSeconds = computed(() => {
@@ -226,7 +230,6 @@ const saveExtraPlaytime = async () => {
   try {
     await gameStore.updateGame(game.value.id, {
       record: {
-        ...game.value.record,
         extraPlaytime: seconds
       }
     })
@@ -273,9 +276,6 @@ function formatExtraMinutes(seconds: number) {
 const handleImported = () => {
   showImportModal.value = false
 }
-
-/* draft session (未保存) */
-const draftSession = ref<Session | null>(null)
 
 const exportSessions = computed(() => sessionStore.getGameSessions(game.value!.id))
 // 只在视图层分组，保留导出顺序。每个月的标题在各自的滚动范围内吸顶。
@@ -357,9 +357,6 @@ onBeforeUnmount(() => {
   if (copiedTimer) clearTimeout(copiedTimer)
 })
 
-/* 编辑状态 */
-const editingId = ref<string | null>(null)
-const originalSession = ref<Session | null>(null)
 const recordsBusy = computed(() => !!editingId.value || savingSession.value || !!bindingTag.value || savingExtra.value)
 const sessionList = ref<HTMLElement | null>(null)
 
@@ -368,21 +365,6 @@ watch(editingId, id => {
   if (id) sessionList.value?.querySelector('.editor')?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
 
-const mode = ref<'time' | 'duration'>('time')
-
-const edit = reactive({
-  id: '',
-  playDate: '',
-  duration_m: 0,
-  startTime: '',
-  endTime: '',
-  routeId: null as string | null,
-  routeTag: null as string | null,
-  source: 'manual' as SessionSource
-})
-
-/* 工具 */
-const today = () => formatLocalDate(new Date())
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
 function weekdayLabel(playDate: string) {
   const date = new Date(playDate + 'T12:00:00')
@@ -408,146 +390,6 @@ const blockInvalidKeys = (e: KeyboardEvent) => {
     e.preventDefault()
   }
 }
-
-const fixDuration = () => {
-  if (edit.duration_m < 0) { edit.duration_m = 0 }
-  else if (edit.duration_m > 1440) { edit.duration_m = 1440 }
-}
-
-/* 新建 */
-const createSession = () => {
-  if (editingId.value) return
-
-  const id = crypto.randomUUID()
-
-  const session: Session = {
-    id,
-    gameId: game.value!.id,
-    playDate: today(),
-    duration: 0,
-    startedAt: null,
-    endedAt: null,
-    routeId: defaultRouteId(),
-    routeTag: null,
-    source: 'manual'
-  }
-  draftSession.value = session
-
-  editingId.value = id
-  originalSession.value = null
-
-  edit.id = id
-  edit.playDate = session.playDate
-  edit.duration_m = 0
-  edit.startTime = ''
-  edit.endTime = ''
-  edit.routeId = session.routeId
-  edit.routeTag = null
-  edit.source = 'manual'
-
-  mode.value = 'time'
-}
-
-/* 编辑 */
-const startEdit = (s: Session) => {
-  if (editingId.value) return
-
-  editingId.value = s.id
-  originalSession.value = s
-
-  edit.id = s.id
-  edit.playDate = s.playDate
-  edit.duration_m = Math.round(s.duration / 60)
-  edit.startTime = s.startedAt ? formatLocalTime(new Date(s.startedAt)) : ''
-  edit.endTime = s.endedAt ? formatLocalTime(new Date(s.endedAt)) : ''
-  edit.routeId = s.routeId
-  edit.routeTag = s.routeTag
-  edit.source = s.source
-
-  mode.value =
-    s.startedAt && s.endedAt
-      ? 'time'
-      : 'duration'
-}
-
-/* 取消 */
-const cancel = () => {
-  draftSession.value = null
-  editingId.value = null
-  originalSession.value = null
-}
-
-/* 保存 */
-const save = async () => {
-  if (!edit.playDate || savingSession.value) return
-
-  let duration_s = edit.duration_m * 60
-  let startedAt: string | null = null
-  let endedAt: string | null = null
-
-  if (mode.value === 'time') {
-    if (!edit.startTime || !edit.endTime) return
-
-    const original = originalSession.value
-    // 时间字段未改动时复用原时间戳，避免仅编辑线路等操作重算会话时间。
-    if (
-      original &&
-      original.startedAt !== null &&
-      original.endedAt !== null &&
-      edit.playDate === original.playDate &&
-      edit.startTime === formatLocalTime(new Date(original.startedAt)) &&
-      edit.endTime === formatLocalTime(new Date(original.endedAt))
-    ) {
-      startedAt = original.startedAt
-      endedAt = original.endedAt
-      duration_s = original.duration
-    } else {
-      const start = new Date(`${edit.playDate}T${edit.startTime}`)
-      const end = new Date(`${edit.playDate}T${edit.endTime}`)
-      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return
-      if (end.getTime() < start.getTime()) {
-        end.setDate(end.getDate() + 1)
-      }
-
-      startedAt = start.toISOString()
-      endedAt = end.toISOString()
-      duration_s = Math.round((end.getTime() - start.getTime()) / 1000)
-    }
-  }
-
-  const session: Session = {
-    id: edit.id,
-    gameId: game.value!.id,
-    playDate: edit.playDate,
-    duration: duration_s,
-    startedAt,
-    endedAt,
-    routeId: edit.routeId,
-    routeTag: edit.routeId ? null : edit.routeTag,
-    source: edit.source
-  }
-
-  savingSession.value = true
-  try {
-    const result = draftSession.value
-      ? await sessionStore.addSession(session)
-      : await sessionStore.updateSession(session)
-    if (!result.success) {
-      showError('无法保存游玩记录', result.message)
-      return
-    }
-    cancel()
-    await gameStore.refreshGame(session.gameId)
-  } catch (error) {
-    const message = error instanceof Error
-      ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
-      : '请稍后重试。'
-    showError('处理游玩记录时出错', message)
-  } finally {
-    savingSession.value = false
-  }
-}
-
 /* 删除 */
 const removeSession = async (s: Session) => {
   const ok = await confirmDeletion('删除游玩记录', `确定删除 ${s.playDate} 的这条游玩记录（${formatDuration(s.duration)}）吗？`)
@@ -555,7 +397,6 @@ const removeSession = async (s: Session) => {
   savingSession.value = true
   try {
     await sessionStore.deleteSession(s.id, s.gameId)
-    await gameStore.refreshGame(s.gameId)  // 数据库触发器已重算总时长，同步刷新前端缓存
   } catch (error) {
     showError('处理游玩记录时出错', error instanceof Error ? error.message : '请稍后重试。')
   } finally {

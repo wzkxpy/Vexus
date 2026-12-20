@@ -1,19 +1,37 @@
 // src/renderer/stores/game.store.ts
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { CharacterDraft, Game, NewGame, GameSortType, GameMediaType } from '@/shared/types'
+import type { CharacterDraft, Game, GamePatch, NewGame, GameSortType, GameMediaType } from '@/shared/types'
 
-
+// 编辑表单以打开时的值为基准，避免把期间已被其他操作修改的字段写回。
+// 补丁只有一层分区，数组整体替换。复制时移除 Vue 代理并保留显式清空的 undefined。
+function prepareGamePatch(patch: GamePatch, original?: Game): GamePatch {
+  const draft: GamePatch = {}
+  for (const key of Object.keys(patch) as (keyof GamePatch)[]) {
+    const value = patch[key]
+    const previous = original?.[key]
+    if (Array.isArray(value)) {
+      if (!Array.isArray(previous) || value.length !== previous.length || value.some((v, i) => v !== previous[i])) {
+        Object.assign(draft, { [key]: [...value] })
+      }
+    } else if (value && typeof value === 'object') {
+      const before = previous as Record<string, unknown> | undefined
+      const fields = Object.entries(value).filter(([name, v]) => !before || (before[name] ?? undefined) !== (v ?? undefined))
+      if (fields.length) Object.assign(draft, { [key]: Object.fromEntries(fields) })
+    } else if (!original || (previous ?? undefined) !== (value ?? undefined)) {
+      Object.assign(draft, { [key]: value })
+    }
+  }
+  return draft
+}
 
 export const useGameStore = defineStore('game', () => {
-  
   // state
   const games = ref<Game[]>([])
   const gameMap = computed(() => {
     return new Map(games.value.map(g => [g.id, g]))
   })
   const loaded = ref(false)
-  // const sortType = getSetting('gameSortType')
   const sortType = ref<GameSortType>('addedAt')
   const sortOrder = ref<'asc' | 'desc'>('desc')
 
@@ -27,113 +45,101 @@ export const useGameStore = defineStore('game', () => {
     sortOrder.value = currentSortOrder
   }
 
-  // 从数据库加载游戏数据，适用于应用启动时
-  const initGames = async () => {
+  // 同一游戏按请求顺序提交和刷新。初始化、系列批量修改跨游戏，需等待所有先前操作。
+  const pending = new Map<string | null, Promise<void>>()
+  async function enqueue<T>(id: string | null, work: () => Promise<T>): Promise<T> {
+    const before = id === null ? Promise.all(pending.values()) : pending.get(id) ?? pending.get(null)
+    const task = Promise.resolve(before).then(work)
+    // 失败只传给当前调用者，不能阻塞后续请求。
+    const done = task.then(() => {}, () => {})
+    if (id === null) pending.clear()
+    pending.set(id, done)
+    try {
+      return await task
+    } finally {
+      if (pending.get(id) === done) pending.delete(id)
+    }
+  }
+
+  const initGames = () => enqueue(null, async () => {
     if (loaded.value) return
-    await initSortSettings() // 先初始化排序设置
+    await initSortSettings()
     games.value = await window.databaseAPI.getAllGames()
     sortGames()
     loaded.value = true
-  }
+  })
 
-  // 从数据库中重新获取所有游戏数据
-  // const refreshGames = async () => {
-  //   games.value = await window.databaseAPI.getAllGames()
-  //   await sortGames()
-  //   loaded.value = true
-  // }
+  const getGameById = (id: string) => gameMap.value.get(id) ?? null
 
-  // 从数据库中获取单个游戏数据，适用于单次修改后更新
-  const refreshGame = async (id: string) => {
-    const fresh = await window.databaseAPI.getGame(id)
-    if (!fresh) return
-    const index = games.value.findIndex(g => g.id === id)
-    if (index !== -1) {
-      games.value[index] = fresh
-    } else {
-      games.value.push(fresh)
+  // 只应用主进程确认的结果。查无此游戏时同步移除缓存。
+  function syncGame(id: string, saved: Game | null) {
+    const index = games.value.findIndex(game => game.id === id)
+    if (!saved) {
+      if (index !== -1) games.value.splice(index, 1)
+      return
     }
-    sortGames() // TODO 刷新后重新排序, 可优化为局部排序 
+    if (index === -1) games.value.push(saved)
+    else games.value[index] = saved
+    sortGames()
   }
 
-  // const patchGame = async (id: string, patch: Partial<Game>) => {
-  //   const game = games.value.find(g => g.id === id)
-  //   if (!game) return
-  //   Object.assign(game, patch)
-  // }
+  const refreshGame = (id: string) => enqueue(id, async () => {
+    syncGame(id, await window.databaseAPI.getGame(id))
+  })
 
-  const getGameById = (id: string) => {
-    return gameMap.value.get(id) || null
-  }
-
-  // 添加游戏到数据库，并刷新到状态
-  const addGame = async (game: NewGame) => {
+  const addGame = (game: NewGame) => enqueue(game.id, async () => {
     if (game.externalIds.bgmId && bangumiIds.value.has(game.externalIds.bgmId)) {
       throw new Error('这款 Bangumi 游戏已在游戏库中。')
     }
     const id = await window.databaseAPI.addGame(game)
-    await refreshGame(id)
+    syncGame(id, await window.databaseAPI.getGame(id))
     return id
-  }
+  })
 
-  // 从数据库删除游戏，并从状态中移除
-  const deleteGame = async (id: string) => {
+  const deleteGame = (id: string) => enqueue(id, async () => {
     const ok = await window.databaseAPI.deleteGame(id)
-    if (ok) {
-      games.value = games.value.filter(g => g.id !== id)
-    }
+    if (ok) syncGame(id, null)
     return ok
-  }
+  })
 
-  // 系列只是 games.series 上的名字分组，成功后同步本地游戏对象。
-  const renameSeries = async (oldName: string, newName: string) => {
+  const renameSeries = (oldName: string, newName: string) => enqueue(null, async () => {
     await window.databaseAPI.renameSeries(oldName, newName)
     for (const game of games.value) {
-      if (game.series === oldName) game.series = newName
+      if (game.series === oldName.trim()) game.series = newName.trim()
     }
-  }
+  })
 
-  const deleteSeries = async (name: string) => {
+  const deleteSeries = (name: string) => enqueue(null, async () => {
     await window.databaseAPI.deleteSeries(name)
     for (const game of games.value) {
-      if (game.series === name) game.series = undefined
+      if (game.series === name.trim()) game.series = undefined
     }
+  })
+
+  const updateGame = async (id: string, patch: GamePatch, original?: Game) => {
+    const draft = prepareGamePatch(patch, original)
+    if (!Object.keys(draft).length) return
+    await enqueue(id, async () => {
+      if (!getGameById(id)) throw new Error('游戏不存在')
+      syncGame(id, await window.databaseAPI.updateGame(id, draft))
+    })
   }
 
-  // 更新游戏到数据库，并刷新到状态
-  const updateGame = async (id: string, payload: Partial<Game>) => {
-    const game = gameMap.value.get(id)
-    if (!game) throw new Error('Game not found')
-    // 备份当前游戏数据，在更新失败时回滚
-    const snapshot = JSON.parse(JSON.stringify(game)) as Game
-    Object.assign(game, payload)
-
-    try {
-      await window.databaseAPI.updateGame(JSON.parse(JSON.stringify(game)))
-    } catch (error) {
-      Object.assign(game, snapshot, { media: game.media, characters: game.characters })
-      throw error
-    }
+  const updateCharacters = async (id: string, characters: CharacterDraft[]) => {
+    const draft = JSON.parse(JSON.stringify(characters))
+    return enqueue(id, async () => {
+      const saved = await window.databaseAPI.updateCharacters(id, draft)
+      syncGame(id, saved)
+      return saved
+    })
   }
 
-  // 角色头像可能需要在主进程落盘，成功后整体替换缓存中的游戏。
-  const updateCharacters = async (gameId: string, characters: CharacterDraft[]) => {
-    const updated = await window.databaseAPI.updateCharacters(
-      gameId,
-      JSON.parse(JSON.stringify(characters))
-    )
-    const index = games.value.findIndex(game => game.id === gameId)
-    if (index !== -1) games.value[index] = updated
-    sortGames()
-    return updated
-  }
-
-  // 只展示已经写库的 URL，失败时保留原来的预览。
-  const updateMedia = async (gameId: string, type: GameMediaType, sourcePath: string | null) => {
-    const savedPath = await window.databaseAPI.updateMedia(gameId, type, sourcePath)
-    const game = gameMap.value.get(gameId)
-    if (game) game.media[`${type}Path`] = savedPath ?? undefined
-  }
+  const updateMedia = (id: string, type: GameMediaType, sourcePath: string | null) =>
+    enqueue(id, async () => {
+      const savedPath = await window.databaseAPI.updateMedia(id, type, sourcePath)
+      const game = getGameById(id)
+      if (game) game.media[`${type}Path`] = savedPath ?? undefined
+    })
 
   // Bangumi 条目按 ID 判重；同一 VNDB 条目可以对应多个本地版本。
   const bangumiIds = computed(() => new Set(games.value.flatMap(game =>
@@ -142,13 +148,14 @@ export const useGameStore = defineStore('game', () => {
 
   // 修改排序方式，并保存到全局设置
   const setSortType = async (type: GameSortType) => {
-    sortType.value = type
     await window.settingsAPI.setSetting('gameSortType', type)
+    sortType.value = type
     sortGames()
   }
   const setSortOrder = async () => {
-    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
-    await window.settingsAPI.setSetting('gameSortOrder', sortOrder.value)
+    const nextOrder = sortOrder.value === 'asc' ? 'desc' : 'asc'
+    await window.settingsAPI.setSetting('gameSortOrder', nextOrder)
+    sortOrder.value = nextOrder
     sortGames()
   }
 
@@ -214,7 +221,6 @@ export const useGameStore = defineStore('game', () => {
 
     getGameById,
     initGames,
-    // refreshGames,
     refreshGame,
     addGame,
     deleteGame,
@@ -222,6 +228,5 @@ export const useGameStore = defineStore('game', () => {
     deleteSeries,
     updateGame,
     updateCharacters
-    // deleteSelectedGame
   }
 })

@@ -58,7 +58,6 @@ const showNavigator = computed(() => {
   position: fixed;
   left: 24px;
   bottom: 24px;
-  /* width: 56px; */
   padding: 8px;
   display: flex;
   flex-direction: column;

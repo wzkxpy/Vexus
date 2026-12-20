@@ -1,4 +1,3 @@
-// src/renderer/composables/useGameActions
 import type { Game, TitleSplit } from '@/shared/types'
 import { useGameStore } from '@/renderer/stores/game.store'
 import { useRuntimeStore } from '@/renderer/stores/runtime.store'
@@ -99,7 +98,6 @@ export function useGameActions() {
   const updatePlayStatus = async (game: Game, status: Game['record']['playStatus']) => {
     await gameStore.updateGame(game.id, {
       record: {
-        ...game.record,
         playStatus: status
       }
     })
@@ -110,7 +108,6 @@ export function useGameActions() {
     const newValue = !game.settings.nsfw
     await gameStore.updateGame(game.id, {
       settings: {
-        ...game.settings,
         nsfw: newValue
       }
     })
@@ -121,7 +118,6 @@ export function useGameActions() {
     const newValue = !game.settings.magpie
     await gameStore.updateGame(game.id, {
       settings: {
-        ...game.settings,
         magpie: newValue
       }
     })

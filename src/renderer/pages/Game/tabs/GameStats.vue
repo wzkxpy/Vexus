@@ -1,4 +1,3 @@
-<!-- src/renderer/components/GameStats.vue -->
 <template>
   <div class="stats">
     <div class="stats-header">

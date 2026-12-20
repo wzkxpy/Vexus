@@ -155,8 +155,9 @@
     />
 
     <EditModal
-      v-if="uiStore.activeModal?.startsWith('edit-')"
-      :type="uiStore.activeModal.replace('edit-', '') as keyof Game | 'personalScore'"
+      v-if="editType"
+      :key="editType"
+      :type="editType"
       @close="uiStore.activeModal = null"
     />
 
@@ -198,7 +199,8 @@ import GameStats from './tabs/GameStats.vue'
 import GameTimer from './GameTimer.vue'
 import GameOverview from './tabs/GameOverview.vue'
 import GameGuide from './tabs/GameGuide.vue'
-import { Game, TitleSplit } from '@/shared/types'
+import { getGameEditType, type GameEditType } from './gameEditForm'
+import type { TitleSplit } from '@/shared/types'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, CircleDot, Clock, FolderOpen, Gamepad2, Globe, Play, Settings, Square, Star } from '@lucide/vue'
 import { GAME_ENTRY_SITES, type GameEntrySite } from '@/shared/types'
@@ -501,21 +503,16 @@ const handleSaveTitleSplit = (titleSplit: TitleSplit) => {
 // Tab栏切换
 const activeTab = ref<'overview' | 'stats' | 'guide' | 'memories'>('overview')
 
-// 编辑框
-// const editType = ref<keyof Game | null>(null)
-const openEdit = (type: keyof Game | 'personalScore') => {
-  // editType.value = type
+const editType = computed(() => getGameEditType(uiStore.activeModal))
+const openEdit = (type: GameEditType) => {
   uiStore.activeModal = 'edit-' + type
 }
 
-// 装载 sessions
 watch(
   () => game.value?.id,
-  async (id) => { if (id) {
-    await sessionStore.loadGameSessions(id);
-    // console.log(sessionStore.getGameSessions(id));
-    // console.log(uiStore.currentPage);
-   }},
+  async id => {
+    if (id) await sessionStore.loadGameSessions(id)
+  },
   { immediate: true }
 )
 </script>

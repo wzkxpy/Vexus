@@ -33,10 +33,6 @@ export function findPointContext(tree: RouteTree, pointId: string): PointContext
   return null
 }
 
-export function findPointContextInTree(tree: RouteTree, pointId: string): PointContext | null {
-  return findPointContext(tree, pointId)
-}
-
 export function findRoutePointId(tree: RouteTree, routeId: string): string | null {
   const visit = (point: RouteTreePoint): string | null => {
     if (point.type === 'route' && point.routeId === routeId) return point.id

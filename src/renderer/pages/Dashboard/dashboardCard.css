@@ -1,0 +1,22 @@
+.card {
+  border: 1px solid var(--theme-border);
+  border-radius: 14px;
+  background: var(--theme-surface-glass);
+  box-shadow: 0 7px 25px var(--theme-shadow);
+  padding: 18px 22px 20px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.card-header h2 {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 15px;
+  font-weight: 600;
+}

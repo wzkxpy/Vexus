@@ -58,6 +58,7 @@ const fields: { key: ExternalIdKey; label: string }[] = [
   { key: 'steamId', label: 'Steam' }
 ]
 
+const original = props.game
 const form = reactive<Record<ExternalIdKey, string>>({
   bgmId: props.game.externalIds.bgmId ?? '',
   vndbId: props.game.externalIds.vndbId ?? '',
@@ -121,7 +122,7 @@ async function save() {
         erogameId,
         steamId
       }
-    })
+    }, original)
     emit('close')
   } catch (error) {
     console.error('Failed to update external IDs:', error)

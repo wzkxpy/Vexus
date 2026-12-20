@@ -1,4 +1,3 @@
-// src/main/services/bangumi/types.ts
 // 定义 Bangumi 条目数据类型
 
 export interface BangumiSubject {
@@ -55,17 +54,3 @@ export interface BangumiCharacter {
     grid: string
   }
 }
-
-
-// export interface BangumiSearchResult {
-//   list: Array<{
-//     id: number
-//     name: string
-//     name_cn: string
-//     air_date?: string
-//     staff?: Array<{
-//       name: string
-//       role: string
-//     }>
-//   }>
-// }

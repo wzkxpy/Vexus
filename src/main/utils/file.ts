@@ -3,7 +3,6 @@ import * as fs from 'fs';
 import { fetch, Dispatcher } from 'undici'
 import { isTransientNetworkError, withRequestTimeout } from './network'
 import { getUserAgent } from './userAgent'
-import { logger } from '../logger'
 
 const DOWNLOAD_RETRIES = 1
 const RETRY_DELAY_MS = 400
@@ -39,15 +38,4 @@ export async function downloadFile(fileUrl: string, savePath: string, agent?: Di
   }
 
   throw new Error('Download failed')
-}
-
-// 删除文件
-export function deleteFile(filePath: string): boolean {
-  try {
-    fs.unlinkSync(filePath)
-    return true
-  } catch (err: any) {
-    logger.error('file', 'failed to delete file', { filePath, error: err })
-    return false
-  }
 }

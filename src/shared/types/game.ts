@@ -91,6 +91,12 @@ export interface Game {
 }
 
 
+// 普通编辑仅允许修改这些字段。未提交的子字段保持原值，媒体、角色和计时统计走专用流程。
+export type GamePatch = Partial<Omit<Game, 'id' | 'media' | 'characters' | 'record' | 'settings'>> & {
+  record?: Partial<Pick<Game['record'], 'playStatus' | 'personalScore' | 'extraPlaytime'>>
+  settings?: Partial<Game['settings']>
+}
+
 // 新建游戏时的类型
 export interface NewGame {
   // 基础

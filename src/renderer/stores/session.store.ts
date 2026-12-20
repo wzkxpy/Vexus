@@ -1,13 +1,15 @@
 import { defineStore } from 'pinia'
-import { Session } from '@/shared/types'
+import type { Session } from '@/shared/types'
+import { useGameStore } from './game.store'
+import { useUIStore } from './ui.store'
 import { useRouteStore } from './route.store'
-
 
 export const useSessionStore = defineStore('session', {
   state: () => ({
     statsRevision: 0,
     sessionsByGame: {} as Record<string, Session[]>,
-    loadedGames: new Set<string>()
+    loadedGames: new Set<string>(),
+    loadRevision: {} as Record<string, number>
   }),
 
   getters: {
@@ -17,97 +19,71 @@ export const useSessionStore = defineStore('session', {
   },
 
   actions: {
-    async loadGameSessions(gameId: string) {
-      if (this.loadedGames.has(gameId)) return
-      const sessions = await window.databaseAPI.getGameSessions(gameId)
-      this.sessionsByGame[gameId] = sessions
-      this.loadedGames.add(gameId)
+    async loadGameSessions(gameId: string, force = false) {
+      if (!force && this.loadedGames.has(gameId)) return
+      // 初次加载可能与游戏退出、导入重叠，只接受最后发起的读取。
+      const revision = (this.loadRevision[gameId] ?? 0) + 1
+      this.loadRevision[gameId] = revision
+      try {
+        const sessions = await window.databaseAPI.getGameSessions(gameId)
+        if (revision !== this.loadRevision[gameId]) return
+        this.sessionsByGame[gameId] = sessions
+        this.loadedGames.add(gameId)
+      } catch (error) {
+        if (revision !== this.loadRevision[gameId]) return
+        this.loadedGames.delete(gameId)
+        throw error
+      }
     },
 
     async refreshGameSessions(gameId: string) {
-      // 游戏结束或恢复记录后，即使没打开过该游戏的明细，统计也需要重新查询。
       this.statsRevision++
-      if (!this.loadedGames.has(gameId)) return
-      const sessions = await window.databaseAPI.getGameSessions(gameId)
-      this.sessionsByGame[gameId] = sessions
+      if (this.loadRevision[gameId]) await this.loadGameSessions(gameId, true)
+    },
+
+    // 游戏时长由数据库触发器维护。手动编辑、导入、恢复和游戏退出共用同一刷新入口。
+    async syncAfterSessionChange(gameId: string) {
+      try {
+        await Promise.all([
+          this.refreshGameSessions(gameId),
+          useGameStore().refreshGame(gameId),
+          useRouteStore().refreshGameRoutes(gameId)
+        ])
+      } catch {
+        // 已提交的记录不能当作写入失败，否则重试可能重复添加。
+        useUIStore().showError('游玩记录已更新', '界面刷新失败，请重新打开应用查看。')
+      }
     },
 
     async addSession(session: Session) {
       const result = await window.databaseAPI.addSession(session)
-      if (!result.success) return result
-      if (!this.sessionsByGame[session.gameId]) {
-        this.sessionsByGame[session.gameId] = []
-      }
-      // 寻找插入位置
-      const list = this.sessionsByGame[session.gameId]
-      const index = list.findIndex(s => compareSession(session, s) < 0)
-      if (index === -1) {
-        list.push(session)
-      } else {
-        list.splice(index, 0, session)
-      }
-      await useRouteStore().refreshGameRoutes(session.gameId)
+      if (result.success) await this.syncAfterSessionChange(session.gameId)
       return result
     },
 
     async deleteSession(id: string, gameId: string) {
       await window.databaseAPI.deleteSession(id)
-      if (!this.sessionsByGame[gameId]) return
-      this.sessionsByGame[gameId] =
-        this.sessionsByGame[gameId].filter(s => s.id !== id)
-      await useRouteStore().refreshGameRoutes(gameId)
+      await this.syncAfterSessionChange(gameId)
     },
 
     async updateSession(session: Session) {
       const result = await window.databaseAPI.updateSession(session)
-      if (!result.success) return result
-      const list = this.sessionsByGame[session.gameId]
-      if (!list) return result
-      const index = list.findIndex(s => s.id === session.id)
-      if (index !== -1) {
-        list[index] = session
-      }
-      await useRouteStore().refreshGameRoutes(session.gameId)
+      if (result.success) await this.syncAfterSessionChange(session.gameId)
       return result
     },
 
     // 将同一标签下的待绑定记录批量关联到线路
     async assignTagToRoute(gameId: string, tag: string, routeId: string) {
       await window.databaseAPI.assignTagToRoute(gameId, tag, routeId)
-      const sessions = await window.databaseAPI.getGameSessions(gameId)
-      this.sessionsByGame[gameId] = sessions
-      this.loadedGames.add(gameId)
+      await this.loadGameSessions(gameId, true)
       await useRouteStore().refreshGameRoutes(gameId)
     },
 
     // 单个游戏覆盖导入 session
     async importSessions(gameId: string, text: string) {
       const result = await window.databaseAPI.importSessions(gameId, text)
-      if (!result.success) return result
-      const sessions = await window.databaseAPI.getGameSessions(gameId)
-      this.sessionsByGame[gameId] = sessions
-      this.loadedGames.add(gameId)
-      await useRouteStore().refreshGameRoutes(gameId)
+      if (result.success) await this.syncAfterSessionChange(gameId)
       return result
-    },
-
+    }
   }
 })
-
-function compareSession(a: Session, b: Session): number {
-  if (a.playDate !== b.playDate) {
-    return a.playDate.localeCompare(b.playDate)
-  }
-  if (a.startedAt && b.startedAt) {
-    return Date.parse(a.startedAt) - Date.parse(b.startedAt)
-  }
-  if (a.startedAt) return -1
-  if (b.startedAt) return 1
-  return b.duration - a.duration
-}
-
-// getTotalPlaytime: (state) => (gameId: string) => {
-//   const sessions = state.sessionsByGame[gameId] || []
-
-//   return sessions.reduce((sum, s) => sum + s.duration, 0)
-// }

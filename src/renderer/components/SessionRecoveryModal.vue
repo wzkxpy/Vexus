@@ -49,8 +49,6 @@ import { History } from '@lucide/vue'
 import type { PendingSession, RecoveryEdit } from '@/shared/types'
 import { useUIStore } from '../stores/ui.store'
 import { useSessionStore } from '../stores/session.store'
-import { useRouteStore } from '../stores/route.store'
-import { useGameStore } from '../stores/game.store'
 
 const ui = useUIStore()
 const dialog = ref<HTMLDialogElement>()
@@ -134,17 +132,7 @@ async function resolve(discard: boolean) {
     }
     items.value.shift()
     editing.value = false
-    if (!discard) {
-      try {
-        await Promise.all([
-          useGameStore().refreshGame(point.gameId),
-          useSessionStore().refreshGameSessions(point.gameId),
-          useRouteStore().refreshGameRoutes(point.gameId)
-        ])
-      } catch {
-        ui.showError('记录已恢复', '界面刷新失败，请重新打开应用查看。')
-      }
-    }
+    if (!discard) await useSessionStore().syncAfterSessionChange(point.gameId)
   } catch (e) {
     error.value = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : '操作失败，请重试。'
   } finally {

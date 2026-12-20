@@ -4,7 +4,7 @@ const loadFixture = require('./load-fixture.cjs')
 const handlers = new Map()
 const opened = []
 const { registerProviderIPC } = loadFixture(
-  "export { registerProviderIPC } from './src/main/ipc'",
+  "export { registerProviderIPC } from './src/main/ipc/providers'",
   {
     electron: {
       ipcMain: { handle: (name, handler) => handlers.set(name, handler) },

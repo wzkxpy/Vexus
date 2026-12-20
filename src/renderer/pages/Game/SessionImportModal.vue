@@ -37,7 +37,6 @@ import { ref } from 'vue'
 import { X } from '@lucide/vue'
 import { useSessionStore } from '@/renderer/stores/session.store'
 import { useUIStore } from '@/renderer/stores/ui.store'
-import { useGameStore } from '@/renderer/stores/game.store'
 
 const props = defineProps<{ gameId: string }>()
 const emit = defineEmits<{
@@ -46,7 +45,6 @@ const emit = defineEmits<{
 }>()
 
 const sessionStore = useSessionStore()
-const gameStore = useGameStore()
 const text = ref('')
 const importing = ref(false)
 const { showError } = useUIStore()
@@ -61,7 +59,6 @@ const importSessions = async () => {
       showError('无法导入游玩记录', result.message)
       return
     }
-    await gameStore.refreshGame(props.gameId)
     emit('imported')
   } catch {
     showError('导入游玩记录时出错', '请重新打开游玩记录，确认当前数据后再试。')
