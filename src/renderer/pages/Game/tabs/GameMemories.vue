@@ -35,8 +35,8 @@
     <div v-else-if="!store.error" class="empty">
       <Images :size="38" :stroke-width="1.4" />
       <strong>还没有留下回忆</strong>
-      <span v-if="hotkey">游玩时按 <kbd>{{ hotkey }}</kbd> 截图，或添加已有的游戏图片</span>
-      <span v-else>可以添加已有的游戏图片，或在游戏设置中启用截图快捷键</span>
+      <span v-if="hotkey">游玩时按 <kbd>{{ hotkey }}</kbd> 或点击贴边小窗的相机按钮截图</span>
+      <span v-else>游玩时可点击贴边小窗的相机按钮截图，或添加已有的游戏图片</span>
       <button class="add" @click="open(undefined, true)"><Plus :size="16" />添加回忆</button>
     </div>
     <MemoryModal v-if="modal" :game-id="gameId" :initial-id="modal.id" :edit="modal.edit"

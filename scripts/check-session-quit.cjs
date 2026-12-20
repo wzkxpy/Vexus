@@ -11,13 +11,12 @@ const originalNow = Date.now
 async function main() {
   let now = Date.now()
   Date.now = () => now
-  const windows = []
   let threshold = 0
-  const { GameMonitor } = loadFixture(`
+  const { GameMonitor, gameEvents } = loadFixture(`
+    export { gameEvents } from './src/main/services/gameEvents'
     export { GameMonitor } from './src/main/services/monitor'`, {
     electron: {
-      app: { isPackaged: true, getPath: () => logRoot },
-      BrowserWindow: { getAllWindows: () => windows }
+      app: { isPackaged: true, getPath: () => logRoot }
     },
     '../settings': {
       getSetting(key) {
@@ -31,12 +30,7 @@ async function main() {
   const sessionService = { saveCheckpoint() {}, ignoreCheckpoint() {}, commitAutomatic: session => sessions.push(session) }
   const routeRepo = { belongsToGame: () => true }
   const uiCalls = []
-  windows.push({
-    isDestroyed: () => false,
-    show: () => uiCalls.push('show'),
-    focus: () => uiCalls.push('focus'),
-    webContents: { send: channel => uiCalls.push(channel) }
-  })
+  gameEvents.on('stopped', id => uiCalls.push(id))
 
   const finalized = new GameMonitor('finalized', 1000, 'route-a', sessionService, routeRepo)
   await finalized.start()
@@ -57,7 +51,7 @@ async function main() {
   await stopped.start()
   stopped.stop()
   assert.equal(sessions.length, 2)
-  assert.deepEqual(uiCalls, ['show', 'focus', 'game:stopped'], 'stop 应通知一次')
+  assert.deepEqual(uiCalls, ['stopped'], 'stop 应通知一次')
   stopped.stop()
   assert.equal(sessions.length, 2, 'stop 应幂等')
 
@@ -74,7 +68,7 @@ async function main() {
   now += 59000
   short.stop()
   assert.equal(sessions.length, 3, '短会话应跳过落库')
-  assert.deepEqual(uiCalls, ['show', 'focus', 'game:stopped', 'show', 'focus', 'game:stopped'])
+  assert.deepEqual(uiCalls, ['stopped', 'short'])
   console.log('session quit checks passed')
 }
 

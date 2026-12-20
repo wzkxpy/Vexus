@@ -32,3 +32,26 @@ export function createWindow(options: { show?: boolean } = {}) {
   }
   return win;
 }
+
+export function createDockWindow() {
+  // Windows 普通无边框窗口仍有最小宽度。透明窗口可把真实命中区域收窄到把手。
+  const win = new BrowserWindow({
+    show: false, width: 12, height: 64, frame: false, thickFrame: false,
+    transparent: true, hasShadow: false, resizable: false, maximizable: false,
+    fullscreenable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
+    webPreferences: {
+      preload: join(__dirname, '../../dist/preload/index.js'),
+      additionalArguments: ['--vexus-play-dock'],
+      sandbox: true, contextIsolation: true, nodeIntegration: false
+    }
+  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', event => event.preventDefault())
+  return win
+}
+
+export function loadDockWindow(win: BrowserWindow) {
+  return process.env.VITE_DEV_SERVER_URL
+    ? win.loadURL(new URL('dock.html', process.env.VITE_DEV_SERVER_URL).href)
+    : win.loadFile(join(__dirname, '../renderer/dock.html'))
+}

@@ -34,9 +34,37 @@ import type {
   Settings
 } from '@/shared/types'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { DockCapture, PlayDockAPI } from '@/shared/types/playDock'
 
+// 小窗只接收主进程挑选的展示数据，不加载游戏库和文件操作能力。
+if (process.argv.includes('--vexus-play-dock')) {
+  const bridge: PlayDockAPI = {
+    snapshot: () => ipcRenderer.invoke('dock:snapshot'),
+    capture: () => ipcRenderer.invoke('dock:capture'),
+    resizeNote: height => ipcRenderer.invoke('dock:resizeNote', height),
+    writeNote: (id, original, text) => ipcRenderer.invoke('dock:writeNote', id, original, text),
+    onCaptured(callback) {
+      const listener = (_: Electron.IpcRendererEvent, item: DockCapture) => callback(item)
+      ipcRenderer.on('dock:captured', listener)
+      return () => ipcRenderer.removeListener('dock:captured', listener)
+    },
+    stopGame: () => ipcRenderer.invoke('dock:stopGame'),
+    act: action => ipcRenderer.invoke('dock:act', action)
+  }
+  contextBridge.exposeInMainWorld('playDock', bridge)
+} else {
+  exposeMainWindow()
+}
+
+function exposeMainWindow() {
 // 窗口控制 API
 contextBridge.exposeInMainWorld('windowAPI', {
+  enterDock: () => ipcRenderer.invoke('window:enterDock'),
+  onDockError: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('dock:error', listener)
+    return () => ipcRenderer.removeListener('dock:error', listener)
+  },
   minimize: () => ipcRenderer.send('window:minimize'),
   maximize: () => ipcRenderer.send('window:maximize'),
   close: () => ipcRenderer.send('window:close'),
@@ -186,3 +214,4 @@ contextBridge.exposeInMainWorld('callbackAPI', {
     ipcRenderer.on('game:stopped', (_event, data) => callback(data))
   }
 })
+}

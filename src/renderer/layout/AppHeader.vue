@@ -1,6 +1,10 @@
 <!-- /src/renderer/layout/AppHeader.vue -->
 <template>
   <div class="window-controls">
+    <button v-if="runtime.isRunning" aria-label="贴边" :title="pending ? '正在贴边…' : '贴边'"
+      :disabled="pending" :aria-busy="pending" @click="enterDock">
+      <PanelRightClose :size="15" />
+    </button>
     <button aria-label="最小化" @click="minimize"><Minus :size="14" /></button>
     <button aria-label="最大化" @click="maximize"><Square :size="11" /></button>
     <button class="close" aria-label="关闭" @click="close"><X :size="15" /></button>
@@ -9,7 +13,23 @@
 
 
 <script setup lang="ts">
-import { Minus, Square, X } from '@lucide/vue'
+import { Minus, Square, X, PanelRightClose } from '@lucide/vue'
+import { onUnmounted, ref } from 'vue'
+import { useRuntimeStore } from '../stores/runtime.store'
+import { useUIStore } from '../stores/ui.store'
+
+const runtime = useRuntimeStore()
+const ui = useUIStore()
+const pending = ref(false)
+const unavailable = () => ui.showError('小窗暂时不可用', '游戏仍在运行，可稍后重试贴边。')
+const dispose = window.windowAPI?.onDockError?.(unavailable)
+onUnmounted(() => dispose?.())
+async function enterDock() {
+  pending.value = true
+  try { await window.windowAPI.enterDock() }
+  catch { if (runtime.isRunning) unavailable() }
+  finally { pending.value = false }
+}
 
 const minimize = () => window.windowAPI.minimize()
 const maximize = () => window.windowAPI.maximize()
@@ -64,4 +84,5 @@ button.close:hover {
 button:active {
   transform: scale(0.9);
 }
+button:disabled { opacity: .5; cursor: wait; }
 </style>

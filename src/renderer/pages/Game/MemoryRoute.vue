@@ -7,7 +7,7 @@
 import { getRouteColor } from '@/shared/routeColors'
 import type { Route } from '@/shared/types'
 
-defineProps<{ route?: Route }>()
+defineProps<{ route?: Pick<Route, 'name' | 'color'> }>()
 </script>
 
 <style scoped>

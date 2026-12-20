@@ -3,7 +3,7 @@
   <div v-if="game" ref="pageElement" class="game-page" :class="{ 'modal-open': uiStore.activeModal !== null }" @scroll.passive="handlePageScroll">
     <div class="drag-area"></div>
     <Transition name="compact-header">
-      <header v-if="showCompactHeader" class="compact-header" aria-label="游戏快捷操作">
+      <header v-if="showCompactHeader" class="compact-header" :class="{ 'with-dock': runtimeStore.isRunning }" aria-label="游戏快捷操作">
         <div class="compact-title" :class="{ 'compact-title-hidden': !titleScrolledPast }" :title="[displayTitleParts.main, displayTitleParts.sub].filter(Boolean).join(' ')">
           <strong>{{ displayTitleParts.main }}</strong>
           <span v-if="displayTitleParts.sub">{{ displayTitleParts.sub }}</span>
@@ -718,6 +718,7 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
   -webkit-app-region: drag;
 }
 .compact-header button { flex-shrink: 0; -webkit-app-region: no-drag; }
+.compact-header.with-dock { padding-right: 198px; }
 .compact-title { flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: baseline; gap: 8px; }
 .compact-title-hidden { visibility: hidden; }
 .compact-title strong, .compact-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -732,6 +733,7 @@ button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 4p
 }
 @media (max-width: 600px) {
   .compact-header { gap: 10px; padding-right: 154px; }
+  .compact-header.with-dock { padding-right: 192px; }
   .compact-title strong { font-size: 14px; }
   .compact-title span { font-size: 11px; }
 }

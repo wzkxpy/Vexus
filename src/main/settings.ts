@@ -9,6 +9,7 @@ export type { Settings } from '@/shared/types'
 const store = new Store<Settings>({
   defaults: {
     autoLaunch: false,
+    autoDockOnLaunch: false,
     theme: DEFAULT_THEME,
     gameTitle: 'Local',
     playtimeFormat: 'detail',

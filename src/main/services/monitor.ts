@@ -1,5 +1,5 @@
 // src/main/services/monitor.ts
-import { BrowserWindow } from 'electron'
+import { gameEvents } from './gameEvents'
 import { bindScreenshots } from './screenshot'
 import { execFile } from 'child_process'
 import type { SessionCheckpoint } from '@/shared/types'
@@ -104,14 +104,7 @@ export class GameMonitor {
     this.finalize()
 
     // 落库后再通知渲染进程，确保刷新读到的时长和线路归属已是最新。
-    const mainWindow = BrowserWindow.getAllWindows()[0]
-    if (!mainWindow || mainWindow.isDestroyed()) {
-      logger.warn('monitor', 'no window to notify game stopped', { gameId: this.gameId })
-      return
-    }
-    mainWindow.show()
-    mainWindow.focus()
-    mainWindow.webContents.send('game:stopped', { gameId: this.gameId })
+    gameEvents.emit('stopped', this.gameId)
   }
 
   // 只保存当前会话，不触碰窗口和渲染进程；用于退出应用等需要静默结束场景。
@@ -172,8 +165,7 @@ export class GameMonitor {
   }
 
   private notifyError(message: string) {
-    const win = BrowserWindow?.getAllWindows?.()[0]
-    if (win && !win.isDestroyed()) win.webContents.send('session:checkpointError', message)
+    gameEvents.emit('checkpointError', message)
   }
 
   private isPidAlive(pid: number): boolean {

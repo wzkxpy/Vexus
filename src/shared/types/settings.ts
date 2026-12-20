@@ -26,6 +26,7 @@ export function isAppTheme(value: unknown): value is AppTheme {
 export interface Settings {
   // 通用设置
   autoLaunch: boolean  // 开机自启
+  autoDockOnLaunch: boolean
   theme: AppTheme
   gameTitle: 'Orig' | 'Local' // 游戏标题显示原名 or 译名
   subTitle: boolean // 是否区分展示主副标题

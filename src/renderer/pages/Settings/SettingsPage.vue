@@ -57,6 +57,12 @@
                 <label class="switch"><input v-model="form.subTitle" type="checkbox" aria-label="区分主副标题"
                     @change="save('subTitle')"><span /></label>
               </SettingRow>
+              <SettingRow title="启动游戏后自动贴边" description="悬停在屏幕边缘的把手上查看时长，游戏结束后自动恢复主窗口。">
+                <label class="switch">
+                  <input type="checkbox" aria-label="启动游戏后自动贴边" v-model="form.autoDockOnLaunch"
+                    :disabled="savingDock" @change="saveDock"><span />
+                </label>
+              </SettingRow>
               <SettingRow title="忽略短暂记录（0 为关闭）">
                 <label class="seconds-field">
                   <input aria-label="忽略短暂记录时长（秒），0 为关闭" v-model.number="form.ignoreShortSessionSeconds"
@@ -190,8 +196,14 @@ import CommunitySettings from './CommunitySettings.vue'
 
 // 页面内复用的“标题 + 控件”设置行。
 const SettingRow = defineComponent({
-  props: { title: String, stacked: Boolean },
-  setup: (props, { slots }) => () => h('div', { class: ['setting-row', { stacked: props.stacked }] }, [h('span', { class: 'setting-title' }, props.title), h('div', { class: 'setting-control' }, slots.default?.())])
+  props: { title: String, description: String, stacked: Boolean },
+  setup: (props, { slots }) => () => h('div', { class: ['setting-row', { stacked: props.stacked }] }, [
+    h('span', { class: 'setting-title' }, [
+      props.title,
+      props.description && h('small', props.description)
+    ]),
+    h('div', { class: 'setting-control' }, slots.default?.())
+  ])
 })
 const sections = [
   { id: 'general', label: '常规' },
@@ -212,11 +224,24 @@ const uiStore = useUIStore()
 const settingsStore = useSettingsStore()
 
 // 与主进程 Settings 保持相同结构；默认值仅用于加载期间兜底。
-const form = reactive<Settings>({ autoLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', screenshotHotkey: 'Ctrl+Alt+S', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', ignoreShortSessionSeconds: 0 })
+const form = reactive<Settings>({ autoLaunch: false, autoDockOnLaunch: false, theme: DEFAULT_THEME, gameTitle: 'Local', subTitle: true, playtimeFormat: 'detail', bangumiToken: '', magpiePath: '', magpieHotkey: '', screenshotHotkey: 'Ctrl+Alt+S', proxy: { enabled: false, protocol: 'http', host: '', port: 7890 }, gameSortType: 'addedAt', gameSortOrder: 'asc', ignoreShortSessionSeconds: 0 })
 const loading = ref(true), showToken = ref(false), activeSection = ref('general')
 const aliasError = ref(''), openingFile = ref(false)
 const openingLogs = ref(false), logsError = ref('')
 const savingTheme = ref(false), themeError = ref('')
+const savingDock = ref(false)
+async function saveDock() {
+  savingDock.value = true
+  try {
+    await settingsStore.load()
+    await settingsStore.save('autoDockOnLaunch', form.autoDockOnLaunch)
+  } catch {
+    form.autoDockOnLaunch = settingsStore.settings?.autoDockOnLaunch ?? false
+    uiStore.showError('贴边设置保存失败', '请稍后重试。')
+  } finally {
+    savingDock.value = false
+  }
+}
 const exporting = ref(false), backupPercent = ref<number | null>(null)
 const backupMessage = ref(''), backupError = ref('')
 const appInfo = ref<AppInfo | null>(null)
@@ -540,6 +565,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .setting-row.stacked { display: block; padding: 16px 20px; }
 /* 行内容由本地子组件渲染，穿透作用域以保证标题与控件布局生效。 */
 :deep(.setting-title) { font-size: 14px; font-weight: 500; line-height: 1.6; color: var(--text-label); }
+:deep(.setting-title small) { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 :deep(.setting-control) { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; min-width: 0; max-width: 100%; }
 :deep(.stacked .setting-control) { display: block; width: 100%; margin-top: 10px; }
 .switch { position: relative; display: block; flex-shrink: 0; width: 38px; height: 22px; }

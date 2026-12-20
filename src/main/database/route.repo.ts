@@ -23,6 +23,12 @@ export class RouteRepository {
     return row?.id ?? null
   }
 
+  getLabel(gameId: string, routeId: string) {
+    const row = this.db.prepare('SELECT name, color FROM routes WHERE game_id = ? AND id = ?')
+      .get(gameId, routeId) as Pick<RouteRow, 'name' | 'color'> | undefined
+    return row && { name: row.name, color: row.color ?? '' }
+  }
+
   belongsToGame(routeId: string, gameId: string): boolean {
     return Boolean(this.db.prepare('SELECT 1 FROM routes WHERE id = ? AND game_id = ?')
       .get(routeId, gameId))

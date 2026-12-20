@@ -1,4 +1,5 @@
-import { BrowserWindow, globalShortcut, Notification, shell } from 'electron'
+import { globalShortcut, Notification, shell } from 'electron'
+import { gameEvents } from './gameEvents'
 import { getSetting, setSetting } from '../settings'
 import { container } from '../container'
 import type { MemoryService } from '../database/memory.service'
@@ -6,7 +7,12 @@ import { logger } from '../logger'
 import { UserError } from '../utils/errors'
 import { createCaptureWorker } from './captureWindow'
 
-let active: { key: string, capture: () => void, reset: () => void } | undefined
+let active: { gameId: string, key: string, capture: () => void, run: (manual: boolean) => Promise<void>, reset: () => void } | undefined
+
+export async function captureForDock(gameId: string) {
+  if (!active || active.gameId !== gameId) throw new UserError('当前游戏无法截图')
+  await active.run(true)
+}
 
 function notify(body: string) {
   logger.warn('screenshot', body)
@@ -46,7 +52,7 @@ export function bindScreenshots(gameId: string, routeId: string | null, pids: Re
   let worker: ReturnType<typeof createCaptureWorker> | undefined
   let busy = false
   const binding = {
-    key: '',
+    gameId, key: '',
     reset() {
       worker?.close()
       worker = undefined
@@ -55,20 +61,30 @@ export function bindScreenshots(gameId: string, routeId: string | null, pids: Re
         catch { notify('截图服务启动失败，请检查 Windows PowerShell。') }
       }
     },
-    async capture() {
-      if (busy || active !== binding) return
+    capture() { return binding.run(false) },
+    async run(manual: boolean) {
+      if (busy || active !== binding || (!manual && !binding.key)) {
+        if (manual) throw new UserError('截图中，请稍候')
+        return
+      }
       busy = true
       try {
         const time = Date.now()
-        if (!pids.size) return
         if (!worker || worker.closed) worker = createCaptureWorker()
-        const image = await worker.read(pids)
-        if (!image || active !== binding || !binding.key) return
-        await container.get<MemoryService>('memoryService').capture(gameId, routeId, time, image)
-        BrowserWindow.getAllWindows()[0]?.webContents.send('memory:captured', gameId)
+        const image = pids.size ? await worker.read(pids) : null
+        if (active !== binding || (!manual && !binding.key)) return
+        if (!image) {
+          if (manual) throw new UserError('请先切回游戏画面')
+          return
+        }
+        const memory = await container.get<MemoryService>('memoryService').capture(gameId, routeId, time, image)
+        // 编码期间可能已重开同一游戏，旧截图只刷新主窗口。
+        gameEvents.emit('captured', gameId, active === binding ? memory : undefined)
         shell.beep()
       } catch (error) {
+        if (manual && error instanceof UserError) throw error
         logger.warn('screenshot', 'capture failed', { gameId, error })
+        if (manual) throw new UserError('截图失败，请检查窗口或磁盘空间')
         if (active === binding && binding.key) notify('未能保存截图，请检查游戏窗口和磁盘空间。')
       } finally { busy = false }
     }

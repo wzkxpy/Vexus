@@ -27,6 +27,11 @@ export class MemoryRepository {
       image_path = @imagePath WHERE game_id = @gameId AND id = @id`).run(item)
   }
 
+  writeNote(gameId: string, id: string, note: string) {
+    this.db.prepare('UPDATE memories SET note = ? WHERE game_id = ? AND id = ?')
+      .run(note, gameId, id)
+  }
+
   remove(gameId: string, id: string) {
     this.db.prepare('DELETE FROM memories WHERE game_id = ? AND id = ?').run(gameId, id)
   }

@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from 'child_process'
 import * as path from 'path'
 import { shell } from 'electron'
 import { GameMonitor } from './monitor'
+import { gameEvents } from './gameEvents'
 import { container } from '../container'
 import type { LaunchGameResult } from '@/shared/types'
 import type { SessionService } from '../database/session.service'
@@ -123,6 +124,7 @@ async function startGame(gameId: string, exePath: string): Promise<LaunchGameRes
   const routeId = routeRepo.getPlayingRouteId(gameId)
   gameMonitor = new GameMonitor(gameId, pid, routeId, sessionService, routeRepo)
   const startedAtMs = await gameMonitor.start()
+  gameEvents.emit('started', gameId, startedAtMs)
   if (magpieLaunch) triggerMagpieHotkey(gameId, pid, magpieLaunch.coldStart)
   logger.info('launch', 'started', { gameId, pid, routeId })
   return { success: true, pid, startedAtMs }
@@ -167,7 +169,7 @@ export async function quitActiveGame() {
   finalizeActiveGame()
 }
 
-export async function stopGame(gameId: string, _exePath: string) {
+export async function stopGame(gameId: string, _exePath?: string) {
   const monitor = gameMonitor
   if (!monitor?.isActive() || monitor.getGameId() !== gameId) throw new UserError('该游戏未在运行。')
   await terminateGame(monitor)

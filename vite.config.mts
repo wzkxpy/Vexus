@@ -58,6 +58,12 @@ export default defineConfig({
   build: {
     // 渲染进程输出路径
     outDir: resolve(__dirname, 'dist/renderer'),
+    rollupOptions: {
+      input: {
+        index: resolve(__dirname, 'src/renderer/index.html'),
+        dock: resolve(__dirname, 'src/renderer/dock.html')
+      }
+    },
     emptyOutDir: true,
   },
 

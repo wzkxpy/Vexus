@@ -10,6 +10,17 @@ export class MemoryService {
 
   list(gameId: string) { return this.repo.list(gameId) }
 
+  routeLabel(gameId: string, routeId: string) {
+    return this.routes.getLabel(gameId, routeId)
+  }
+
+  writeNote(gameId: string, id: string, original: string, text: string) {
+    if (typeof text !== 'string' || typeof original !== 'string') throw new UserError('无效的感想')
+    const item = this.existing(gameId, id)
+    if (item.note !== original) throw new UserError('感想已更新，请先复制文字并回到主窗口核对')
+    this.repo.writeNote(gameId, id, text)
+  }
+
   private existing(gameId: string, id: string) {
     const item = this.repo.find(gameId, id)
     if (!item) throw new UserError('回忆不存在，请刷新后重试')

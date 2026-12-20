@@ -38,8 +38,12 @@ import type {
 
 declare global {
   interface Window {
+    /** 仅贴边窗口注入，接收截图及关联线路、编辑感想并同步输入框高度。 */
+    playDock?: import('@/shared/types/playDock').PlayDockAPI
     memoryAPI: import('@/shared/types/memory').MemoryAPI
     windowAPI: {
+      enterDock: () => Promise<void>
+      onDockError: (callback: () => void) => () => void
       minimize: () => void
       maximize: () => void
       close: () => void

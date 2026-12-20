@@ -1,6 +1,8 @@
 // src/main/main.ts
 import { app, BrowserWindow, dialog, powerMonitor, Menu, nativeImage, protocol, Tray, type MessageBoxOptions } from 'electron';
 import { createWindow } from './window';
+import { PlayDock } from './services/playDock'
+import { gameEvents } from './services/gameEvents'
 import { registerMemoryIPC, registerWindowIPC, registerDBIPC, registerLaunchIPC, registerProviderIPC, registerSettingsIPC, registerFileIPC, registerClipboardIPC, registerBackupIPC, registerLogIPC } from './ipc';
 import Database from 'better-sqlite3'
 import { initDatabase } from './database/index'
@@ -29,6 +31,7 @@ import { checkpointActiveGame, finalizeActiveGame, isGameRunning, quitActiveGame
 initLogger()
 
 let mainWindow: BrowserWindow | null = null
+let playDock: PlayDock | undefined
 let tray: Tray | null = null
 let isQuitting = false
 let quitPromptOpen = false
@@ -83,6 +86,7 @@ app.on('web-contents-created', (_event, contents) => {
 
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return
+  playDock?.dismiss()
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
@@ -151,6 +155,7 @@ app.on('second-instance', () => {
 })
 app.on('before-quit', () => {
   isQuitting = true
+  playDock?.dismiss()
   finalizeActiveGame()
   logger.info('app', 'quitting')
 })
@@ -233,16 +238,36 @@ async function bootstrap() {
   const win = createWindow({ show: !startHidden })
   mainWindow = win
   createTray()
+  const dock = new PlayDock(win, gameService, !!tray, memoryService)
+  playDock = dock
+  gameEvents.on('started', (gameId, startedAtMs) => {
+    // 小窗故障不能把已经成功的启动变成失败。
+    try { dock.start(gameId, startedAtMs) }
+    catch (error) { logger.warn('dock', 'start failed', error) }
+  })
+  gameEvents.on('stopped', gameId => {
+    if (isQuitting || win.isDestroyed()) return
+    dock.stop(gameId)
+    win.webContents.send('game:stopped', { gameId })
+  })
+  gameEvents.on('captured', (id, memory) => {
+    if (memory) dock.captured(memory)
+    if (!win.isDestroyed()) win.webContents.send('memory:captured', id)
+  })
+  gameEvents.on('checkpointError', message => {
+    if (!win.isDestroyed()) win.webContents.send('session:checkpointError', message)
+  })
   if (startHidden && !tray) win.show()
   // 关闭按钮只隐藏到托盘，真正退出走托盘菜单。
   win.on('close', event => {
     if (isQuitting || !tray) return
     event.preventDefault()
+    dock.dismiss()
     win.hide()
   })
 
   // 注册 IPC 处理器
-  registerWindowIPC(win)  // Register IPC handlers for the window
+  registerWindowIPC(win, dock)
   registerMemoryIPC(memoryService)
   registerDBIPC(gameService, sessionService, sessionImportService, routeService, routeTreeService) // Register database-related IPC handlers
   registerBackupIPC(backupService)

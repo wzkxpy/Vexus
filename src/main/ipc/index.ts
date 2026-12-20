@@ -29,6 +29,8 @@ import { setAutoLaunch } from '../services/autoLaunch'
 import type { MemoryService } from '../database/memory.service'
 import type { MemoryDraft } from '@/shared/types/memory'
 import { setScreenshotHotkey } from '../services/screenshot'
+import type { PlayDock } from '../services/playDock'
+import type { DockAction } from '@/shared/types/playDock'
 
 type InvokeHandler = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
 
@@ -115,7 +117,18 @@ function describeCall(channel: string, args: unknown[]): Record<string, unknown>
   }
 }
 
-export function registerWindowIPC(win: BrowserWindow) {
+export function registerWindowIPC(win: BrowserWindow, dock: PlayDock) {
+  handle('window:enterDock', event => {
+    if (event.sender !== win.webContents || !isGameRunning()) throw new UserError('没有正在运行的游戏')
+    return dock.enter()
+  })
+  handle('dock:snapshot', event => dock.snapshot(event.sender))
+  handle('dock:capture', event => dock.capture(event.sender))
+  handle('dock:resizeNote', (event, height: number) => dock.resizeNote(event.sender, height))
+  handle('dock:writeNote', (event, id: string, original: string, text: string) =>
+    dock.writeNote(event.sender, id, original, text))
+  handle('dock:stopGame', event => dock.requestStop(event.sender))
+  handle('dock:act', (event, action: DockAction) => dock.act(event.sender, action))
   ipcMain.on('window:minimize', () => {
     win.minimize()
   })
@@ -298,6 +311,7 @@ export function registerSettingsIPC(voiceActorAliasService: VoiceActorAliasServi
   })
   handle('setSetting', (_, key: keyof Settings, value: any) => {
     if (key === 'screenshotHotkey') return setScreenshotHotkey(value)
+    if (key === 'autoDockOnLaunch' && typeof value !== 'boolean') throw new UserError('无效的贴边设置')
     if (key === 'theme' && !isAppTheme(value)) {
       throw new UserError('无效的界面主题')
     }
